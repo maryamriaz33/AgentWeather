@@ -1,0 +1,41 @@
+import pandas as pd
+from hops import get_fs
+from ingest import fetch_all
+from fuse_impute import fuse, impute, NUM_COLS
+from features import add_features
+
+def get_groups(fs):
+    raw_fg = fs.get_or_create_feature_group(name="raw_observations", version=2, primary_key=["timestamp"],
+                                            event_time="timestamp", time_travel_format="HUDI",
+                                            description="Raw hourly observations from OpenWeather, AQICN, Open-Meteo")
+    feat_fg = fs.get_or_create_feature_group(name="weather_features", version=2, primary_key=["timestamp"],
+                                             event_time="timestamp", time_travel_format="HUDI",
+                                             description="Imputed and engineered hourly features")
+    return raw_fg, feat_fg
+
+def run():
+    fs = get_fs()
+    raw_fg, feat_fg = get_groups(fs)
+
+    new = fetch_all().reindex(columns=["timestamp"] + NUM_COLS)
+    new[NUM_COLS] = new[NUM_COLS].astype(float)
+
+    try:
+        hist = raw_fg.read() if raw_fg.id else pd.DataFrame()
+    except Exception as e:
+        print("No history yet:", e)
+        hist = pd.DataFrame()
+
+    raw_all = pd.concat([d for d in (hist, new) if len(d)], ignore_index=True)
+    full = add_features(impute(fuse(raw_all)))
+    latest = full.tail(1).reset_index()
+
+    for d in (new, latest):
+        d["timestamp"] = pd.to_datetime(d["timestamp"], utc=True).astype("datetime64[us, UTC]")
+
+    raw_fg.insert(new)
+    feat_fg.insert(latest)
+    print("Inserted raw + feature row for", latest["timestamp"].iloc[0])
+
+if __name__ == "__main__":
+    run()
