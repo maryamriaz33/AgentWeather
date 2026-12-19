@@ -3,21 +3,20 @@ from hops import get_fs
 from ingest import fetch_all
 from fuse_impute import fuse, impute, NUM_COLS
 from features import add_features
+from targets import sync_targets
 
 VERSION = 3
 
 def get_groups(fs):
-    raw_fg = fs.get_or_create_feature_group(name="raw_observations", version=VERSION, primary_key=["timestamp"],
-                                            event_time="timestamp", time_travel_format="HUDI",
-                                            description="Raw hourly observations from OpenWeather, AQICN, Open-Meteo")
-    feat_fg = fs.get_or_create_feature_group(name="weather_features", version=VERSION, primary_key=["timestamp"],
-                                             event_time="timestamp", time_travel_format="HUDI",
-                                             description="Imputed and engineered hourly features")
-    return raw_fg, feat_fg
+    kw = dict(version=VERSION, primary_key=["timestamp"], event_time="timestamp", time_travel_format="HUDI")
+    raw_fg = fs.get_or_create_feature_group(name="raw_observations", description="Raw hourly observations", **kw)
+    feat_fg = fs.get_or_create_feature_group(name="weather_features", description="Imputed and engineered hourly features", **kw)
+    tgt_fg = fs.get_or_create_feature_group(name="weather_targets", description="24h-ahead targets, written once the future observation exists", **kw)
+    return raw_fg, feat_fg, tgt_fg
 
 def run():
     fs = get_fs()
-    raw_fg, feat_fg = get_groups(fs)
+    raw_fg, feat_fg, tgt_fg = get_groups(fs)
 
     new = fetch_all().reindex(columns=["timestamp"] + NUM_COLS)
     new[NUM_COLS] = new[NUM_COLS].astype(float)
@@ -44,6 +43,7 @@ def run():
     opts = {"wait_for_job": True}
     raw_fg.insert(new, write_options=opts)
     feat_fg.insert(latest, write_options=opts)
+    sync_targets(full, tgt_fg)
     print("Inserted raw + feature row for", ts)
 
 if __name__ == "__main__":
