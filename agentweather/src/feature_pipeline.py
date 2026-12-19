@@ -4,11 +4,13 @@ from ingest import fetch_all
 from fuse_impute import fuse, impute, NUM_COLS
 from features import add_features
 
+VERSION = 3
+
 def get_groups(fs):
-    raw_fg = fs.get_or_create_feature_group(name="raw_observations", version=2, primary_key=["timestamp"],
+    raw_fg = fs.get_or_create_feature_group(name="raw_observations", version=VERSION, primary_key=["timestamp"],
                                             event_time="timestamp", time_travel_format="HUDI",
                                             description="Raw hourly observations from OpenWeather, AQICN, Open-Meteo")
-    feat_fg = fs.get_or_create_feature_group(name="weather_features", version=2, primary_key=["timestamp"],
+    feat_fg = fs.get_or_create_feature_group(name="weather_features", version=VERSION, primary_key=["timestamp"],
                                              event_time="timestamp", time_travel_format="HUDI",
                                              description="Imputed and engineered hourly features")
     return raw_fg, feat_fg
@@ -19,12 +21,18 @@ def run():
 
     new = fetch_all().reindex(columns=["timestamp"] + NUM_COLS)
     new[NUM_COLS] = new[NUM_COLS].astype(float)
+    new["timestamp"] = pd.to_datetime(new["timestamp"], utc=True)
+    ts = new["timestamp"].iloc[0]
 
     try:
         hist = raw_fg.read() if raw_fg.id else pd.DataFrame()
     except Exception as e:
         print("No history yet:", e)
         hist = pd.DataFrame()
+
+    if len(hist) and (pd.to_datetime(hist["timestamp"], utc=True) == ts).any():
+        print("Hour already stored, skipping insert:", ts)
+        return
 
     raw_all = pd.concat([d for d in (hist, new) if len(d)], ignore_index=True)
     full = add_features(impute(fuse(raw_all)))
@@ -33,9 +41,10 @@ def run():
     for d in (new, latest):
         d["timestamp"] = pd.to_datetime(d["timestamp"], utc=True).astype("datetime64[us, UTC]")
 
-    raw_fg.insert(new)
-    feat_fg.insert(latest)
-    print("Inserted raw + feature row for", latest["timestamp"].iloc[0])
+    opts = {"wait_for_job": True}
+    raw_fg.insert(new, write_options=opts)
+    feat_fg.insert(latest, write_options=opts)
+    print("Inserted raw + feature row for", ts)
 
 if __name__ == "__main__":
     run()
