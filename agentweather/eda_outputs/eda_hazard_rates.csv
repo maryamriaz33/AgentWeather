@@ -1,0 +1,9 @@
+rule,share_of_hours_%
+AQI > 100,33.67
+AQI > 150,3.44
+UV >= 6,3.3
+UV >= 8,0.0
+Wind >= 10.8 m/s,0.0
+Temp >= 40 C,0.0
+Humidity >= 90 %,6.83
+Rain > 0.1 mm,0.41

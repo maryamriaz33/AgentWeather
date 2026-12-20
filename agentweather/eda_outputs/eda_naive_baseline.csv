@@ -1,0 +1,7 @@
+metric,naive_rmse,naive_mae,naive_r2,corr
+aqi,18.533,13.567,0.283,0.629
+temp_owm,1.207,0.899,0.915,0.958
+humidity_owm,14.965,10.252,0.565,0.783
+uv_index,0.284,0.056,0.981,0.99
+wind_speed,0.846,0.642,0.248,0.624
+precip_mm,0.051,0.005,-0.975,0.013
