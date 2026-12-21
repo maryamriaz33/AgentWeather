@@ -1,3 +1,4 @@
+import backfill
 import json
 import os
 import tempfile
@@ -30,6 +31,7 @@ def register(mr, name, metrics, metric, direction, description, path):
     print(f"[registered] {name}: {metric} {new:.4f}" + ("" if cur is None else f" (previous {cur:.4f})")); return True
 
 def run(project=None):
+    backfill.run()
     project = project or get_project(); mr = project.get_model_registry()
     res, best, arts, feats = tm.evaluate()
     for _, r in best.iterrows():

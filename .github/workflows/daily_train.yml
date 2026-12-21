@@ -7,6 +7,10 @@ on:
   repository_dispatch:
     types: [train-on-drift]
 
+  concurrency:
+    group: agentweather-pipeline
+    cancel-in-progress: false
+
 jobs:
   train:
     runs-on: ubuntu-latest
@@ -25,3 +29,4 @@ jobs:
           OPENWEATHER_KEY: ${{ secrets.OPENWEATHER_KEY }}
           AQICN_TOKEN: ${{ secrets.AQICN_TOKEN }}
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+

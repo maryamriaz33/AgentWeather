@@ -23,7 +23,7 @@ def fetch_history():
     a = get_df("https://air-quality-api.open-meteo.com/v1/air-quality", list(A_MAP), A_MAP)
     df = w.merge(a, on="timestamp", how="left")
     df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
-    df = df[df["timestamp"] < pd.Timestamp.now(tz="UTC").floor("h")]
+    df = df[df["timestamp"] < pd.Timestamp.now(tz="UTC").floor("h") - pd.Timedelta(hours=2)]
     return df.reindex(columns=["timestamp"] + NUM_COLS).astype({c: float for c in NUM_COLS})
 
 def run():

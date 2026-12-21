@@ -58,8 +58,13 @@ def lstm_preds(df, tr, va, epochs=100, patience=10, seed=42):
     return pd.DataFrame(p, index=va.index, columns=list(TARGETS)), bundle
 
 def evaluate():
-    df, feats = tc.load_dataset(); tr, va = time_split(df)
-    assert (df.index.to_series().diff().dropna() == pd.Timedelta("1h")).all(), "gaps in hourly index: rerun backfill.py"
+    df, feats = tc.load_dataset()
+    seg = (df.index.to_series().diff() != pd.Timedelta("1h")).cumsum(); n_gaps = int(seg.iloc[-1]) - 1
+    if n_gaps:
+        print(f"WARNING: {n_gaps} gap(s) in the hourly index, training on the most recent gap-free stretch only")
+        df = df[seg == seg.iloc[-1]]
+    assert len(df) >= 1000, f"only {len(df)} gap-free rows: rerun backfill.py and check the hourly workflow"
+    tr, va = time_split(df)
     print(f"rows {len(df)} | train {len(tr)} | validation {len(va)} ({va.index.min()} -> {va.index.max()}) | features {len(feats)}")
     t0 = time.time(); lstm, lstm_art = lstm_preds(df, tr, va); print(f"lstm done in {time.time() - t0:.0f}s")
     rows, arts = [], {}
