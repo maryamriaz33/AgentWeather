@@ -1,0 +1,10 @@
+requests
+pandas
+numpy
+python-dotenv
+hopsworks[python]==5.2.*
+deltalake
+pyarrow
+scikit-learn
+statsmodels
+langgraph
