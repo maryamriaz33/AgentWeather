@@ -2,13 +2,17 @@ name: hourly-feature-pipeline
 
 on:
   schedule:
-    - cron: "0 * * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
+
+concurrency:
+  group: agentweather-pipeline
+  cancel-in-progress: false
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       OPENWEATHER_KEY: ${{ secrets.OPENWEATHER_KEY }}
       AQICN_TOKEN: ${{ secrets.AQICN_TOKEN }}

@@ -4,6 +4,7 @@ from ingest import fetch_all
 from fuse_impute import fuse, impute, NUM_COLS
 from features import add_features
 from targets import sync_targets
+from safe_write import safe_insert
 
 VERSION = 3
 
@@ -40,10 +41,12 @@ def run():
     for d in (new, latest):
         d["timestamp"] = pd.to_datetime(d["timestamp"], utc=True).astype("datetime64[us, UTC]")
 
-    opts = {"wait_for_job": True}
-    raw_fg.insert(new, write_options=opts)
-    feat_fg.insert(latest, write_options=opts)
-    sync_targets(full, tgt_fg)
+    safe_insert(raw_fg, new)
+    safe_insert(feat_fg, latest)
+    try:
+        sync_targets(full, tgt_fg)
+    except Exception as e:
+        print(f"WARNING: targets not synced, the next run retries them: {type(e).__name__}: {str(e)[:120]}")
     print("Inserted raw + feature row for", ts)
 
 if __name__ == "__main__":

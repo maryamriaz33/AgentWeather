@@ -2,14 +2,14 @@ name: daily-training
 
 on:
   schedule:
-    - cron: "0 2 * * *"
+    - cron: "23 2 * * *"
   workflow_dispatch:
   repository_dispatch:
     types: [train-on-drift]
 
-  concurrency:
-    group: agentweather-pipeline
-    cancel-in-progress: false
+concurrency:
+  group: agentweather-pipeline
+  cancel-in-progress: false
 
 jobs:
   train:
@@ -29,4 +29,3 @@ jobs:
           OPENWEATHER_KEY: ${{ secrets.OPENWEATHER_KEY }}
           AQICN_TOKEN: ${{ secrets.AQICN_TOKEN }}
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
-

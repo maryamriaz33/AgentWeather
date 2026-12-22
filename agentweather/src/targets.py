@@ -1,4 +1,5 @@
 import pandas as pd
+from safe_write import safe_insert
 
 TARGET_MAP = {"target_aqi": "aqi", "target_temp": "temp_owm", "target_humidity": "humidity_owm",
               "target_wind_speed": "wind_speed", "target_wind_u": "wind_u", "target_wind_v": "wind_v",
@@ -24,5 +25,5 @@ def sync_targets(full, tgt_fg, wait=True):
         print("No new targets"); return 0
     t = t.reset_index()
     t["timestamp"] = pd.to_datetime(t["timestamp"], utc=True).astype("datetime64[us, UTC]")
-    tgt_fg.insert(t, write_options={"wait_for_job": wait})
+    safe_insert(tgt_fg, t, wait=wait)
     print("Inserted targets:", len(t)); return len(t)

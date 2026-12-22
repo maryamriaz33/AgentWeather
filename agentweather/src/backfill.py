@@ -6,6 +6,7 @@ from fuse_impute import fuse, impute, NUM_COLS
 from features import add_features
 from targets import sync_targets
 from feature_pipeline import get_groups
+from safe_write import safe_insert
 
 DAYS = 90
 W_MAP = {"temperature_2m": "temp_owm", "relative_humidity_2m": "humidity_owm", "pressure_msl": "pressure",
@@ -46,9 +47,8 @@ def run():
 
     for d in (bf, feats):
         d["timestamp"] = pd.to_datetime(d["timestamp"], utc=True).astype("datetime64[us, UTC]")
-    opts = {"wait_for_job": True}
-    raw_fg.insert(bf, write_options=opts)
-    feat_fg.insert(feats, write_options=opts)
+    safe_insert(raw_fg, bf)
+    safe_insert(feat_fg, feats)
     sync_targets(full, tgt_fg)
     print("Empty columns after imputation:", [c for c in NUM_COLS if full[c].isna().all()])
 
