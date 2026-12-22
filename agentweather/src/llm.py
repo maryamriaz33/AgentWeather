@@ -5,8 +5,8 @@ import requests
 URL = "https://api.groq.com/openai/v1/chat/completions"
 
 def models():
-    return [m for m in (os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-                        os.getenv("GROQ_FALLBACK_MODEL", "llama-3.1-8b-instant")) if m]
+    return [m for m in (os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
+                        os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")) if m]
 
 def call_llm(agent, system, prompt, json_mode=False, timeout=25):
     """Try each model in order. Returns (text or None, list of call-log rows, one per attempt)."""
@@ -17,8 +17,10 @@ def call_llm(agent, system, prompt, json_mode=False, timeout=25):
         try:
             if not key:
                 raise RuntimeError("GROQ_API_KEY not set")
-            body = {"model": model, "temperature": 0.2, "max_tokens": 700,
+            body = {"model": model, "temperature": 0.2, "max_tokens": 2000,
                     "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
+            if model.startswith("openai/gpt-oss"):
+                body["reasoning_effort"] = "low"
             if json_mode:
                 body["response_format"] = {"type": "json_object"}
             r = requests.post(URL, json=body, timeout=timeout,
