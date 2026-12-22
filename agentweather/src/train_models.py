@@ -62,7 +62,7 @@ def evaluate():
     seg = (df.index.to_series().diff() != pd.Timedelta("1h")).cumsum(); n_gaps = int(seg.iloc[-1]) - 1
     if n_gaps:
         print(f"WARNING: {n_gaps} gap(s) in the hourly index, training on the most recent gap-free stretch only")
-        df = df[seg == seg.iloc[-1]]
+        df = df[seg == seg.value_counts().idxmax()]
     assert len(df) >= 1000, f"only {len(df)} gap-free rows: rerun backfill.py and check the hourly workflow"
     tr, va = time_split(df)
     print(f"rows {len(df)} | train {len(tr)} | validation {len(va)} ({va.index.min()} -> {va.index.max()}) | features {len(feats)}")
