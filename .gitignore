@@ -3,3 +3,6 @@
 __pycache__/
 *.pyc
 .idea/
+agentweather/src/list_groq_models.py
+agentweather/src/test_groq.py
+main.py
