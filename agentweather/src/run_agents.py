@@ -13,8 +13,11 @@ def main():
     age = pd.Timestamp.now(tz="UTC") - hist.index[-1]
     if age > pd.Timedelta(hours=3): print(f"WARNING: newest features are {age} old")
     ledger_fg = get_ledger_fg(fs)
-    out = build_graph(mr, hist, ledger_fg).invoke({"previous": load_previous(ledger_fg, hist.index[-1])})
-    print(json.dumps({k: out[k] for k in ("issued_at", "target_time", "forecast", "sources")}, indent=2, default=str))
+    out = build_graph(mr, hist, ledger_fg, fs=fs).invoke({"previous": load_previous(ledger_fg, hist.index[-1])})
+    summary = {k: out.get(k) for k in ("issued_at", "target_time", "forecast", "sources")}
+    summary["alerts"] = [{k: a[k] for k in ("metric", "level", "value", "rule", "source")} for a in out.get("alerts", [])]
+    summary["llm_calls"] = [{k: c[k] for k in ("model", "status", "latency_ms")} for c in out.get("calls", [])]
+    print(json.dumps(summary, indent=2, default=str))
     return out
 
 if __name__ == "__main__":

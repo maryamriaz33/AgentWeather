@@ -17,6 +17,7 @@ jobs:
       OPENWEATHER_KEY: ${{ secrets.OPENWEATHER_KEY }}
       AQICN_TOKEN: ${{ secrets.AQICN_TOKEN }}
       HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
