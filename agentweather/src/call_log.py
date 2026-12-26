@@ -24,3 +24,11 @@ def log_alerts(fs, issued_at, target_time, alerts):
              "timestamp": issued_at, "target_time": str(target_time), **a} for a in alerts]
     _fg(fs, "alert_log", "Alerts issued by the Alert Agent", "alert_id") \
         .insert(_clean(rows), write_options={"wait_for_job": False})
+
+def log_report(fs, issued_at, target_time, report):
+    if not report:
+        return
+    row = {"report_id": pd.Timestamp(issued_at).strftime("%Y%m%dT%H%M%S"), "timestamp": issued_at,
+           "target_time": str(target_time), **report}
+    _fg(fs, "weather_report_log", "News-style reports from the Weather Report Agent", "report_id") \
+        .insert(_clean([row]), write_options={"wait_for_job": False})
