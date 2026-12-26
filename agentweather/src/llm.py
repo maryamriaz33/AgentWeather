@@ -15,7 +15,7 @@ def _redact(text, key):
 
 def call_llm(agent, system, prompt, json_mode=False, timeout=25):
     """Try each model in order. Returns (text or None, list of call-log rows, one per attempt)."""
-    key = (os.getenv("GROQ_API_KEY") or "").strip()
+    key = re.sub(r"\s+", "", os.getenv("GROQ_API_KEY") or "")
     rows = []
     for model in models():
         t0, status, err, text = time.time(), "ok", "", None
