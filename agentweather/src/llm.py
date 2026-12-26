@@ -1,16 +1,21 @@
-import os, time, uuid
+import os, re, time, uuid
 from datetime import datetime, timezone
 import requests
 
 URL = "https://api.groq.com/openai/v1/chat/completions"
 
 def models():
-    return [m for m in (os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
-                        os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")) if m]
+    return [m.strip() for m in (os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
+                                os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")) if m and m.strip()]
+
+def _redact(text, key):
+    if key:
+        text = text.replace(key, "***")
+    return re.sub(r"gsk_[A-Za-z0-9]+", "gsk_***", text)
 
 def call_llm(agent, system, prompt, json_mode=False, timeout=25):
     """Try each model in order. Returns (text or None, list of call-log rows, one per attempt)."""
-    key = os.getenv("GROQ_API_KEY")
+    key = (os.getenv("GROQ_API_KEY") or "").strip()
     rows = []
     for model in models():
         t0, status, err, text = time.time(), "ok", "", None
@@ -31,11 +36,11 @@ def call_llm(agent, system, prompt, json_mode=False, timeout=25):
             if not text or not text.strip():
                 raise RuntimeError("empty response")
         except Exception as e:
-            status, err, text = "failed", str(e)[:300], None
+            status, err, text = "failed", _redact(str(e), key)[:300], None
         rows.append({"call_id": f"{agent}_{uuid.uuid4().hex[:12]}",
                      "timestamp": datetime.now(timezone.utc),
                      "agent": agent, "model": model, "prompt": prompt[:4000],
-                     "response": (text or err)[:4000],
+                     "response": _redact(text or err, key)[:4000],
                      "latency_ms": int((time.time() - t0) * 1000), "status": status})
         if text:
             return text, rows
