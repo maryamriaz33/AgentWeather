@@ -5,6 +5,9 @@ on:
     - cron: "17 * * * *"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: agentweather-pipeline
   cancel-in-progress: false
@@ -20,6 +23,7 @@ jobs:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       GROQ_MODEL: openai/gpt-oss-120b
       GROQ_FALLBACK_MODEL: openai/gpt-oss-20b
+      GH_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

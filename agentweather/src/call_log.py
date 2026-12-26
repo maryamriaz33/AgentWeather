@@ -32,3 +32,17 @@ def log_report(fs, issued_at, target_time, report):
            "target_time": str(target_time), **report}
     _fg(fs, "weather_report_log", "News-style reports from the Weather Report Agent", "report_id") \
         .insert(_clean([row]), write_options={"wait_for_job": False})
+
+def log_drift(fs, issued_at, row):
+    r = {"drift_id": pd.Timestamp(issued_at).strftime("%Y%m%dT%H%M%S"), "timestamp": issued_at, **row}
+    _fg(fs, "drift_log", "Drift Agent checks: data drift, model drift, retraining trigger", "drift_id") \
+        .insert(_clean([r]), write_options={"wait_for_job": False})
+
+def last_trigger_time(fs):
+    """Time of the most recent retraining trigger, or None."""
+    try:
+        df = fs.get_feature_group("drift_log", version=1).read()
+        df = df[df["triggered"] == True]
+        return pd.to_datetime(df["timestamp"], utc=True).max() if len(df) else None
+    except Exception:
+        return None

@@ -4,6 +4,7 @@ from forecast_agent import run_forecast
 from ledger import append_forecasts
 from alert_node import make_alert_node
 from report_node import make_report_node
+from drift_node import make_drift_node
 from call_log import log_calls
 
 class State(TypedDict, total=False):
@@ -17,7 +18,7 @@ class State(TypedDict, total=False):
     report: dict
     drift: dict
 
-def build_graph(mr, hist, ledger_fg, fs=None):
+def build_graph(mr, hist, ledger_fg, fs=None, full=None):
     def forecast_node(state):
         r = run_forecast(mr, hist)
         append_forecasts(ledger_fg, r["issued_at"], r["target_time"], r["forecast"], r["sources"])
@@ -34,10 +35,12 @@ def build_graph(mr, hist, ledger_fg, fs=None):
     g.add_node("forecast", forecast_node)
     g.add_node("alert", make_alert_node(fs))
     g.add_node("report", make_report_node(fs, hist))
+    g.add_node("drift", make_drift_node(fs, full if full is not None else hist, ledger_fg, mr))
     g.add_node("log", log_node)
     g.add_edge(START, "forecast")
     g.add_edge("forecast", "alert")
     g.add_edge("alert", "report")
-    g.add_edge("report", "log")
+    g.add_edge("report", "drift")
+    g.add_edge("drift", "log")
     g.add_edge("log", END)
     return g.compile()
