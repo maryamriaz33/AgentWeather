@@ -1,8 +1,10 @@
 import pandas as pd
+from hops import get_fs
 
 def _fg(fs, name, desc, pk):
     return fs.get_or_create_feature_group(name=name, version=1, primary_key=[pk], event_time="timestamp",
-                                          description=desc, online_enabled=False, time_travel_format="HUDI")
+                                          description=desc, online_enabled=False, time_travel_format="HUDI",
+                                          statistics_config={"enabled": False})
 
 def _clean(rows):
     df = pd.DataFrame(rows)
@@ -12,7 +14,7 @@ def _clean(rows):
     return df
 
 def log_calls(fs, rows):
-    """Failure log = rows where status == 'failed'."""
+    """Agent call log. Failures = rows where status == 'failed' (the failure log is a filtered view)."""
     if rows:
         _fg(fs, "agent_call_log", "LLM agent calls: prompt, response, latency, status", "call_id") \
             .insert(_clean(rows), write_options={"wait_for_job": False})
@@ -46,3 +48,22 @@ def last_trigger_time(fs):
         return pd.to_datetime(df["timestamp"], utc=True).max() if len(df) else None
     except Exception:
         return None
+
+def report_state(fs, previous_issued_at):
+    """(time of the newest report or None, {(metric, level)} of the previous run's alerts)."""
+    last = None
+    try:
+        r = fs.get_feature_group("weather_report_log", version=1).read()
+        if len(r): last = pd.to_datetime(r["timestamp"], utc=True).max()
+    except Exception:
+        pass
+    keys = set()
+    if previous_issued_at:
+        try:
+            a = fs.get_feature_group("alert_log", version=1).read()
+            a["timestamp"] = pd.to_datetime(a["timestamp"], utc=True)
+            a = a[a["timestamp"] == pd.to_datetime(previous_issued_at, utc=True)]
+            keys = set(zip(a["metric"], a["level"]))
+        except Exception:
+            pass
+    return last, keys

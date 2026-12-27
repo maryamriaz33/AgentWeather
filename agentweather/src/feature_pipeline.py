@@ -9,7 +9,7 @@ from safe_write import safe_insert
 VERSION = 3
 
 def get_groups(fs):
-    kw = dict(version=VERSION, primary_key=["timestamp"], event_time="timestamp", time_travel_format="HUDI")
+    kw = dict(version=VERSION, primary_key=["timestamp"], event_time="timestamp", time_travel_format="HUDI", statistics_config={"enabled": False})
     raw_fg = fs.get_or_create_feature_group(name="raw_observations", description="Raw hourly observations", **kw)
     feat_fg = fs.get_or_create_feature_group(name="weather_features", description="Imputed and engineered hourly features", **kw)
     tgt_fg = fs.get_or_create_feature_group(name="weather_targets", description="24h-ahead targets, written once the future observation exists", **kw)

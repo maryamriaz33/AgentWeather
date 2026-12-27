@@ -1,6 +1,7 @@
 """Fixed hazard rules (public-health / WMO-style thresholds). The LLM never decides levels or values."""
 ORDER = {"moderate": 1, "high": 2, "severe": 3}
 
+# metric -> (direction, [(threshold, level, label), ...]) checked from most to least severe
 RULES = {
     "aqi":           ("above", [(201, "severe", "Very unhealthy air (AQI >= 201)"),
                                 (151, "high", "Unhealthy air (AQI >= 151)"),
@@ -8,9 +9,9 @@ RULES = {
     "uv_index":      ("above", [(11, "severe", "Extreme UV (>= 11)"),
                                 (8, "high", "Very high UV (>= 8)"),
                                 (6, "moderate", "High UV (>= 6)")]),
-    "wind_speed_ms": ("above", [(24.5, "severe", "Storm-force wind (>= 24.5 m/s)"),
-                                (17.2, "high", "Gale-force wind (>= 17.2 m/s)"),
-                                (10.8, "moderate", "Strong wind (>= 10.8 m/s)")]),
+    "wind_speed_ms": ("above", [(24.5, "severe", "Storm-force wind (>= 88 km/h)"),
+                                (17.2, "high", "Gale-force wind (>= 62 km/h)"),
+                                (10.8, "moderate", "Strong wind (>= 39 km/h)")]),
     "temperature_c": ("above", [(45, "severe", "Extreme heat (>= 45 C)"),
                                 (40, "high", "Severe heat (>= 40 C)"),
                                 (35, "moderate", "Hot (>= 35 C)")]),
@@ -52,6 +53,7 @@ def _prob(v):
     return v / 100 if v is not None and v > 1 else v
 
 def evaluate(forecast):
+    """forecast: dict of metric -> value. Returns one alert dict per metric (highest level hit only)."""
     out = []
     for metric, (_, tiers) in RULES.items():
         v = forecast.get(metric)
@@ -65,5 +67,20 @@ def evaluate(forecast):
         if hit:
             out.append({"metric": metric, "level": hit[1], "value": round(float(v), 2),
                         "threshold": hit[0], "rule": hit[2]})
+    out.sort(key=lambda a: -ORDER[a["level"]])
+    return out
+
+def evaluate_path(path):
+    """path: list of {"target_time", "forecast"} for every hour of the next 24 h. Returns the worst hour per metric
+    (one alert per metric across all six hazards), each tagged with the hour it peaks."""
+    best = {}
+    for p in path:
+        for a in evaluate(p["forecast"]):
+            cold = a["metric"] == "temperature_c" and a["threshold"] in (0, 5) and a["value"] <= 5
+            key = (ORDER[a["level"]], -a["value"] if cold else a["value"])
+            cur = best.get(a["metric"])
+            if cur is None or key > cur[0]:
+                best[a["metric"]] = (key, {**a, "target_time": str(p["target_time"])})
+    out = [v[1] for v in best.values()]
     out.sort(key=lambda a: -ORDER[a["level"]])
     return out

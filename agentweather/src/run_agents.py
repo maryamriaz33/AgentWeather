@@ -15,12 +15,12 @@ def main():
     if age > pd.Timedelta(hours=3): print(f"WARNING: newest features are {age} old")
     ledger_fg = get_ledger_fg(fs)
     out = build_graph(mr, hist, ledger_fg, fs=fs, full=full).invoke({"previous": load_previous(ledger_fg, hist.index[-1])})
-    summary = {k: out.get(k) for k in ("issued_at", "target_time", "forecast", "sources")}
-    summary["alerts"] = [{k: a[k] for k in ("metric", "level", "value", "rule", "source")} for a in out.get("alerts", [])]
-    summary["report"] = out.get("report")
-    d = out.get("drift") or {}
-    summary["drift"] = {k: d.get(k) for k in ("data_drift", "n_drifted", "drifted_features", "max_psi", "model_drift", "triggered", "action")}
-    summary["llm_calls"] = [{k: c[k] for k in ("agent", "model", "status", "latency_ms")} for c in out.get("calls", [])]
+    calls = out.get("calls", [])
+    summary = {"issued_at": out["issued_at"], "target_time": out["target_time"], "forecast": out["forecast"], "sources": out["sources"],
+               "hours_forecast": len(out.get("path", [])),
+               "alerts": [{k: a[k] for k in ("metric", "level", "value", "target_time", "source") if k in a} for a in out.get("alerts", [])],
+               "report": out.get("report") or "not due (daily at 6 am or on a new alert)", "drift": out.get("drift", {}),
+               "llm_calls": [{"agent": c["agent"], "model": c["model"], "status": c["status"], "ms": c["latency_ms"]} for c in calls]}
     print(json.dumps(summary, indent=2, default=str))
     return out
 

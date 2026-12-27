@@ -40,34 +40,48 @@ def predict_one(b, hist, target):
     with torch.no_grad(): out = net(torch.tensor(x[None], dtype=torch.float32)).numpy()[0] * obj["y_std"] + obj["y_mean"]
     return float(out[obj["targets"].index(target)])
 
-def forecast_target(b, hist, target):
-    base = TARGET_BASE[target]; naive = float(hist[base].iloc[-1])
+def _batch(b, hist, target, n):
+    """24h-ahead forecasts from each of the last n origins (one per hour), so every hour of the next 24 h is covered."""
+    base = TARGET_BASE[target]; naive = hist[base].iloc[-n:].astype(float).to_numpy()
     if "error" in b: return naive, f"naive_fallback ({b['error'][:70]})"
     if b["gain"] is not None and b["gain"] < 0: return naive, f"naive_24h ({b['meta']['model']} v{b['version']} does not beat naive)"
-    try: return predict_one(b, hist, target), f"{b['meta']['model']} v{b['version']}"
-    except Exception as e: return naive, f"naive_fallback ({type(e).__name__}: {str(e)[:70]})"
+    src = f"{b['meta']['model']} v{b['version']}"
+    try:
+        meta = b["meta"]
+        if meta["family"] == "classical_ml":
+            return np.asarray(b["obj"].predict(hist[meta["features"]].iloc[-n:]), float), src
+        return np.array([predict_one(b, hist.iloc[:len(hist) - n + 1 + j], target) for j in range(n)], float), src
+    except Exception as e:
+        return naive, f"naive_fallback ({type(e).__name__}: {str(e)[:70]})"
 
-def forecast_rain(b, hist):
-    if "error" not in b:
+def _rain_batch(b, hist, n):
+    err = b["error"][:70] if "error" in b else ""
+    if not err:
         try:
             rf = rm.rain_features(hist[RAIN_COLS]); o = b["obj"]
-            p = float(o["model"].predict_proba(rf[o["features"]].iloc[[-1]])[0, 1])
+            p = o["model"].predict_proba(rf[o["features"]].iloc[-n:])[:, 1]
             return p, p * o["mean_rain_mm"], f"random_forest v{b['version']}"
         except Exception as e: err = f"{type(e).__name__}: {str(e)[:70]}"
-    else: err = b["error"][:70]
-    p = float((hist["precip_mm"].tail(24) > 0.1).mean())
-    return p, float(hist["precip_mm"].tail(24).mean()), f"recent_frequency_fallback ({err})"
+    p = (hist["precip_mm"] > 0.1).rolling(24, min_periods=1).mean().iloc[-n:].to_numpy(float)
+    return p, hist["precip_mm"].rolling(24, min_periods=1).mean().iloc[-n:].to_numpy(float), f"recent_frequency_fallback ({err})"
 
-def run_forecast(mr, hist):
-    """24h-ahead forecast of all six metrics from the newest feature row. Every metric has a fallback, so this never raises."""
-    issued = hist.index[-1]; f, src, raw = {}, {}, {}
+def run_forecast(mr, hist, n=24):
+    """Forecasts for every hour of the next 24 h (path) plus the newest one (forecast). Every metric has a fallback, so this never raises."""
+    n = min(n, len(hist)); origins = hist.index[-n:]
+    raw, src = {}, {}
     for t in TARGET_BASE:
-        raw[t], s = forecast_target(load_bundle(mr, f"aw_{t}"), hist, t)
-        if t in METRIC_OF: f[METRIC_OF[t]], src[METRIC_OF[t]] = raw[t], s
-    f["wind_direction_deg"] = float(np.degrees(np.arctan2(-raw["target_wind_u"], -raw["target_wind_v"])) % 360)
+        raw[t], s = _batch(load_bundle(mr, f"aw_{t}"), hist, t, n)
+        if t in METRIC_OF: src[METRIC_OF[t]] = s
     src["wind_direction_deg"] = "from wind_u/wind_v forecasts"
-    p, mm, s = forecast_rain(load_bundle(mr, "aw_rain_probability", "brier", "min"), hist)
-    f["rain_probability"], f["precip_mm"], src["rain_probability"], src["precip_mm"] = p, mm, s, s
-    f["aqi"], f["humidity_pct"], f["uv_index"], f["wind_speed_ms"] = max(f["aqi"], 0), min(max(f["humidity_pct"], 0), 100), max(f["uv_index"], 0), max(f["wind_speed_ms"], 0)
-    f["rain_probability"], f["precip_mm"] = min(max(f["rain_probability"], 0), 1), max(f["precip_mm"], 0)
-    return {"issued_at": issued, "target_time": issued + pd.Timedelta(hours=24), "forecast": {k: round(float(v), 4) for k, v in f.items()}, "sources": src}
+    p, mm, s = _rain_batch(load_bundle(mr, "aw_rain_probability", "brier", "min"), hist, n)
+    src["rain_probability"] = src["precip_mm"] = s
+    path = []
+    for j, o in enumerate(origins):
+        f = {m: float(raw[t][j]) for t, m in METRIC_OF.items()}
+        f["wind_direction_deg"] = float(np.degrees(np.arctan2(-raw["target_wind_u"][j], -raw["target_wind_v"][j])) % 360)
+        f["rain_probability"], f["precip_mm"] = float(p[j]), float(mm[j])
+        f["aqi"], f["humidity_pct"], f["uv_index"], f["wind_speed_ms"] = max(f["aqi"], 0), min(max(f["humidity_pct"], 0), 100), max(f["uv_index"], 0), max(f["wind_speed_ms"], 0)
+        f["rain_probability"], f["precip_mm"] = min(max(f["rain_probability"], 0), 1), max(f["precip_mm"], 0)
+        path.append({"issued_at": o, "target_time": o + pd.Timedelta(hours=24), "forecast": {k: round(float(v), 4) for k, v in f.items()}})
+    last = path[-1]
+    return {"issued_at": last["issued_at"], "target_time": last["target_time"], "forecast": last["forecast"], "sources": src, "path": path}

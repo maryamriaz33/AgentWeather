@@ -1,0 +1,46 @@
+{
+ "time": "2026-12-26 12:00:00+00:00",
+ "prediction": 2.8537,
+ "items": [
+  [
+   "wind_speed > 2.95",
+   0.5437
+  ],
+  [
+   "uv_index_diff1 <= -0.06",
+   0.1647
+  ],
+  [
+   "92.75 < aqi_roll24_mean <= 108.30",
+   -0.1096
+  ],
+  [
+   "uv_index_roll6_mean > 2.82",
+   0.104
+  ],
+  [
+   "uv_index_roll24_mean <= 1.25",
+   -0.0925
+  ],
+  [
+   "precip_mm_roll24_std <= 0.00",
+   -0.0836
+  ],
+  [
+   "wind_speed_roll24_mean > 2.60",
+   -0.0697
+  ],
+  [
+   "precip_mm_diff3 <= 0.00",
+   0.0653
+  ],
+  [
+   "day > 23.00",
+   0.0638
+  ],
+  [
+   "precip_mm_roll24_mean <= 0.00",
+   -0.0448
+  ]
+ ]
+}

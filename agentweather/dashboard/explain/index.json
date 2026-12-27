@@ -1,0 +1,33 @@
+{
+ "aqi": {
+  "label": "Air quality (AQI)",
+  "model": "Ridge regression",
+  "rows_explained": 300
+ },
+ "temperature": {
+  "label": "Temperature",
+  "model": "Ridge regression",
+  "rows_explained": 300
+ },
+ "humidity": {
+  "label": "Humidity",
+  "model": "Ridge regression",
+  "rows_explained": 300
+ },
+ "uv": {
+  "label": "UV index",
+  "model": "Random forest",
+  "rows_explained": 300
+ },
+ "wind": {
+  "label": "Wind speed",
+  "model": "Random forest",
+  "rows_explained": 300
+ },
+ "rain": {
+  "label": "Chance of rain",
+  "model": "Random forest (rain classifier)",
+  "rows_explained": 300
+ },
+ "_created": "2026-12-27 12:57:23.866185+00:00"
+}
