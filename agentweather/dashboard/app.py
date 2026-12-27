@@ -15,24 +15,47 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from alert_rules import ORDER, evaluate_path          # the same fixed hazard rules the Alert Agent uses
 
 st.set_page_config(page_title="AgentWeather - Karachi", page_icon="🌤️", layout="wide")
-BLUE, SKY, LAV, ROSE, INK = "#6FA8DC", "#A8D0F0", "#B8C6F2", "#F4A9B8", "#2B4A66"
+BLUE, SKY, LAV, ROSE, INK = "#2E6FB7", "#A9CBEE", "#7FA6D6", "#E8913A", "#17324D"   # primary blue, light blue, mid blue, amber accent, navy text
+PANEL, PANEL_LINE, GRID = "#EAF2FB", "#C5D9EE", "#D5E3F3"
 EXPLAIN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "explain")
 st.markdown(f"""<style>
 html {{font-size:17px}}
-.hero {{background:linear-gradient(135deg,#DCEBFB 0%,#EEF6FF 100%);border:1px solid #CFE3F7;border-radius:22px;padding:22px 26px;display:flex;gap:22px;align-items:center;margin-bottom:10px}}
+.hero {{background:linear-gradient(135deg,#D6E6F7 0%,#EAF2FB 100%);border:1px solid #C5D9EE;border-radius:22px;padding:22px 26px;display:flex;gap:22px;align-items:center;margin-bottom:10px}}
 .hero-icon {{font-size:64px;line-height:1}}
-.hero-sub {{color:#5C7F9E;font-size:15px;margin-bottom:2px}}
+.hero-sub {{color:#4A6F94;font-size:15px;margin-bottom:2px}}
 .hero-title {{font-size:28px;font-weight:700;color:{INK};margin-bottom:6px}}
 .hero-body {{font-size:18px;color:{INK}}}
-.hero-foot {{font-size:14px;color:#7C9BB6;margin-top:8px}}
-.card {{border-radius:16px;padding:12px 18px;margin:10px 0 6px;border:1px solid rgba(43,74,102,.10);color:{INK};font-size:17px}}
-.pill {{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;background:#E3F0FC;color:{INK};margin-left:6px}}
-[data-testid="stMetric"] {{background:#FFFFFF;border:1px solid #D9E8F7;border-radius:16px;padding:10px 14px}}
+.hero-foot {{font-size:14px;color:#5C7F9E;margin-top:8px}}
+.card {{border-radius:16px;padding:12px 18px;margin:10px 0 6px;border:1px solid rgba(23,50,77,.12);color:{INK};font-size:18px;line-height:1.6}}
+.pill {{display:inline-block;padding:2px 10px;border-radius:999px;font-size:14px;background:#D6E6F7;color:{INK};margin-left:6px}}
+[data-testid="stMetric"] {{background:{PANEL};border:1px solid {PANEL_LINE};border-radius:16px;padding:10px 14px}}
 [data-testid="stMetricValue"] {{font-size:1.8rem}}
 [data-testid="stMetricLabel"] p {{font-size:15px}}
 [data-testid="stCaptionContainer"] p {{font-size:14.5px}}
-.stTabs [data-baseweb="tab"] p {{font-size:17px;font-weight:600}}
-.block-container {{padding-top:1.6rem}}
+.block-container {{padding-top:1.2rem}}
+.main-title {{text-align:center;font-size:2.6rem;font-weight:800;color:{INK};margin:0 0 .6rem;padding:0}}
+.stTabs [data-baseweb="tab-list"] {{display:flex;width:100%;gap:0;background:transparent;padding:0;margin-bottom:10px}}
+.stTabs [data-baseweb="tab"] {{flex:1 1 0;justify-content:center;height:68px;background:transparent;border:none;border-radius:10px 10px 0 0;transition:background .15s ease,color .15s ease;cursor:pointer}}
+.stTabs [data-baseweb="tab"] p {{font-size:21px;font-weight:600;margin:0;color:{INK};display:flex;align-items:center;gap:10px}}
+.stTabs [data-baseweb="tab"] span[data-testid="stIconMaterial"] {{font-size:30px}}
+.stTabs [data-baseweb="tab"]:hover {{background:{PANEL}}}
+.stTabs [data-baseweb="tab"]:hover p {{color:{BLUE}}}
+.stTabs [aria-selected="true"] p {{color:{BLUE};font-weight:800}}
+.stTabs [data-baseweb="tab-highlight"] {{background:{BLUE};height:5px;border-radius:5px 5px 0 0}}
+.stTabs [data-baseweb="tab-border"] {{background:{PANEL_LINE};height:2px}}
+h2, h3, h4, h5 {{font-family:Georgia,'Times New Roman',serif !important;color:{INK};font-weight:700}}
+.stMarkdown p, .stMarkdown li, [data-testid="stRadio"] label p, [data-testid="stAlert"] p {{font-size:18px;line-height:1.65;color:{INK}}}
+.hero-title {{font-family:Georgia,'Times New Roman',serif}}
+.news {{background:{PANEL};border:1px solid {PANEL_LINE};border-left:8px solid {BLUE};border-radius:16px;padding:20px 26px;margin:6px 0 12px}}
+.news-mast {{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:14px;letter-spacing:.12em;color:#3F6791;font-weight:700;text-transform:uppercase;border-bottom:2px solid {PANEL_LINE};padding-bottom:8px;margin-bottom:12px}}
+.news-time {{color:{BLUE};font-size:16px;letter-spacing:.04em}}
+.news-head {{font-family:Georgia,'Times New Roman',serif;font-size:32px;font-weight:700;line-height:1.25;color:{INK};margin-bottom:12px}}
+.news-grid {{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:6px 0 14px}}
+.news-box {{background:#F4F8FD;border:1px solid {PANEL_LINE};border-radius:12px;padding:12px 16px}}
+.news-box h4 {{margin:0 0 8px;font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:{BLUE}}}
+.news-box div {{font-size:17px;line-height:1.7;color:{INK}}}
+.news-body {{font-size:18px;line-height:1.7;color:{INK}}}
+.news-foot {{font-size:13.5px;color:#5C7F9E;margin-top:10px}}
 </style>""", unsafe_allow_html=True)
 
 # key, label, unit, feature column, scale (stored unit -> shown unit)
@@ -45,9 +68,9 @@ KMH = 3.6
 LEDGER_KEY = {"precip": "precip_mm"}
 
 def style(fig, h=360):
-    fig.update_layout(height=h, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(255,255,255,0.65)",
+    fig.update_layout(height=h, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#F4F8FD",
                       font=dict(color=INK, size=14), legend=dict(orientation="h", y=1.12), hoverlabel=dict(bgcolor="white"))
-    fig.update_xaxes(gridcolor="#E3EEF9"); fig.update_yaxes(gridcolor="#E3EEF9")
+    fig.update_xaxes(gridcolor=GRID); fig.update_yaxes(gridcolor=GRID)
     return fig
 
 def esc(x):
@@ -85,8 +108,8 @@ with st.sidebar:
         if now - newest.floor("h") > pd.Timedelta(hours=3):
             st.warning("Hourly data is more than 3 hours old.")
 
-st.title("Karachi weather and air quality")
-tab_f, tab_a, tab_e, tab_x, tab_d, tab_m = st.tabs(["Forecast", "Agent activity", "EDA", "Explainability", "Drift", "Models"])
+st.markdown('<h1 class="main-title">Karachi Weather</h1>', unsafe_allow_html=True)
+tab_f, tab_a, tab_e, tab_x, tab_d, tab_m = st.tabs([":material/partly_cloudy_day: Forecast", ":material/smart_toy: Agent activity", ":material/bar_chart: EDA", ":material/psychology: Explainability", ":material/trending_up: Drift", ":material/model_training: Models"])
 
 def grid24():
     """{key: (values in shown unit, estimated mask)} for the next 24 hours, all six metrics."""
@@ -100,7 +123,8 @@ def grid24():
 G = grid24() if issued is not None else {}
 
 # ================================================================ FORECAST
-with tab_f:
+@st.fragment
+def render_f():
     if issued is None:
         st.info("No forecasts yet. The first one appears after the next hourly run.")
     else:
@@ -130,7 +154,7 @@ with tab_f:
         # ---- right now
         if live:
             nv = {"temperature_c": live["temp"], "humidity_pct": live["humidity"], "uv_index": live["uv"], "wind_speed_ms": live["wind"], "aqi": live["aqi"]}
-            note = f"Right now, measured {T.when(live['time'])}"
+            note = f"Right now, measured {T.when(live['time'])}, source {live.get('source', '')}"
         elif not feats.empty:
             lr = feats.iloc[-1]; nv = {"temperature_c": lr.get("temp_owm"), "humidity_pct": lr.get("humidity_owm"), "uv_index": lr.get("uv_index"),
                                        "wind_speed_ms": lr.get("wind_speed"), "aqi": lr.get("aqi")}
@@ -148,8 +172,8 @@ with tab_f:
         # ---- chart with history and the next 24 h, every hour
         st.markdown("#### Hourly forecast chart")
         a, b = st.columns([4, 2])
-        choice = a.radio("Metric", [m[0] for m in SIX], horizontal=True, format_func=lambda k: SPEC[k][1], label_visibility="collapsed")
-        period = b.select_slider("History", list(HRS), value="Past 24 hours", label_visibility="collapsed")
+        choice = a.radio("Metric", [m[0] for m in SIX], horizontal=True, key="fc_metric", format_func=lambda k: SPEC[k][1], label_visibility="collapsed")
+        period = b.select_slider("History", list(HRS), value="Past 24 hours", key="fc_hist", label_visibility="collapsed")
         hours = HRS[period]
         key, label, unit, col, sc = SPEC[choice]
         grid = pd.date_range(now - pd.Timedelta(hours=hours - 1), now, freq="h", tz="UTC")
@@ -173,7 +197,7 @@ with tab_f:
                         marker=dict(size=7), hovertemplate="%{x|%-I:%M %p, %a %-d %b}<br>%{y:.1f}<extra>Forecast</extra>")
         if key == "precip":
             rp, _ = G["rain_probability"]
-            fig.add_scatter(x=T.naive_pkt(rp.index), y=rp.values, name="Rain chance %", mode="lines", yaxis="y2", line=dict(color="#8E9BD9", width=2),
+            fig.add_scatter(x=T.naive_pkt(rp.index), y=rp.values, name="Rain chance %", mode="lines", yaxis="y2", line=dict(color="#7FA6D6", width=2),
                             hovertemplate="%{x|%-I:%M %p}<br>%{y:.0f}%<extra>Rain chance</extra>")
             fig.update_layout(yaxis2=dict(overlaying="y", side="right", title="Rain chance %", range=[0, 100], showgrid=False))
         nx = T.naive_pkt(now)
@@ -198,7 +222,73 @@ with tab_f:
             st.dataframe(h, width="stretch", height=380)
 
 # ================================================================ AGENT ACTIVITY
-with tab_a:
+EMO = {"moderate": "⚠️", "high": "🚨", "severe": "🆘"}
+
+@st.fragment
+def render_alerts():
+    # ---------------- alerts
+    st.markdown("### 🚨 Alerts")
+    if alerts.empty:
+        st.success("✅ No alerts have been issued yet.")
+    else:
+        latest_ts = alerts["timestamp"].max()
+        cur = alerts[alerts["timestamp"] == latest_ts].sort_values("level", key=lambda s_: s_.map(ORDER), ascending=False)
+        st.warning(f"🚨 {len(cur)} active alert(s), issued {T.when(latest_ts)}")
+        for _, a in cur.iterrows():
+            bg = T.LEVELS.get(a["level"], ("", "#FFF6D6"))[1]
+            name = next((m[1] for m in SIX if m[0] == a["metric"] or LEDGER_KEY.get(m[0]) == a["metric"]), "Rain chance" if a["metric"] == "rain_probability" else a["metric"])
+            st.markdown(f"""<div class="card" style="background:{bg}"><b>{EMO.get(a['level'], '🚨')} {esc(name)}: {esc(a['level']).upper()}</b>
+              <span class="pill">{esc(a['rule'])}</span></div>""", unsafe_allow_html=True)
+            x = st.columns(3)
+            x[0].info(f"👥 **General public**\n\n{a['general_public']}"); x[1].info(f"🩺 **Sensitive groups**\n\n{a['sensitive_groups']}"); x[2].info(f"👷 **Outdoor workers**\n\n{a['outdoor_workers']}")
+        with st.expander(f"Alert history ({len(alerts)})"):
+            hh = alerts.sort_values("timestamp", ascending=False).head(200)
+            st.dataframe(pd.DataFrame({"Issued": T.when_series(hh["timestamp"]), "Metric": hh["metric"], "Level": hh["level"].map(lambda l: f"{EMO.get(l, '🚨')} {l}"), "Rule": hh["rule"],
+                                       "General public": hh["general_public"]}), hide_index=True, width="stretch")
+
+
+@st.fragment(run_every=30)
+def render_news():
+    st.markdown("### Weather report")
+    n = pd.Timestamp.now(tz=T.TZ)
+    lv = live_now()
+    rr = reports.sort_values("timestamp", ascending=False).reset_index(drop=True) if not reports.empty else reports
+    view = st.radio("View", ["Bulletin", "Earlier bulletins"], horizontal=True, key="rep_view", label_visibility="collapsed")
+    if view == "Earlier bulletins":
+        if len(rr) < 2:
+            st.info("No earlier bulletins yet.")
+        for i in range(1, min(len(rr), 9)):
+            with st.expander(f"{T.when(rr.loc[i, 'timestamp'])}  |  {rr.loc[i, 'headline']}"):
+                st.write(rr.loc[i, "body"])
+        return
+    now_html = "Current conditions are not available right now."
+    if lv:
+        aq = "–" if lv.get("aqi") is None else f"{lv['aqi']:.0f} ({T.aqi_cat(lv['aqi'])[0]})"
+        now_html = (f"Temperature <b>{lv['temp']:.1f} °C</b><br>Humidity <b>{lv['humidity']:.0f} %</b><br>Wind <b>{lv['wind'] * KMH:.0f} km/h</b><br>"
+                    f"UV index <b>{'–' if lv['uv'] is None else format(lv['uv'], '.1f')}</b><br>Air quality <b>{aq}</b><br><span style='font-size:13.5px;color:#5C7F9E'>Measured {esc(T.when(lv['time']))}, source {esc(lv.get('source', ''))}</span>")
+    elif not feats.empty:
+        lr = feats.iloc[-1]
+        now_html = (f"Temperature <b>{lr['temp_owm']:.1f} °C</b><br>Humidity <b>{lr['humidity_owm']:.0f} %</b><br>Wind <b>{lr['wind_speed'] * KMH:.0f} km/h</b><br>"
+                    f"UV index <b>{lr['uv_index']:.1f}</b><br>Air quality <b>{lr['aqi']:.0f}</b><br><span style='font-size:13.5px;color:#5C7F9E'>Latest stored reading {esc(T.when(feats.index[-1]))}</span>")
+    nxt_html = "The 24-hour forecast is not available yet."
+    if issued is not None:
+        tt = G["temperature_c"][0]; hi_t, lo_t = tt.idxmax(), tt.idxmin()
+        nxt_html = (f"High <b>{tt.max():.0f} °C</b> around {hour_label(hi_t)}, low <b>{tt.min():.0f} °C</b> around {hour_label(lo_t)}<br>"
+                    f"Humidity up to <b>{G['humidity_pct'][0].max():.0f} %</b><br>Wind up to <b>{G['wind_speed_ms'][0].max():.0f} km/h</b><br>"
+                    f"UV index up to <b>{G['uv_index'][0].max():.1f}</b><br>Air quality up to <b>{G['aqi'][0].max():.0f}</b><br>"
+                    f"Chance of rain up to <b>{G['rain_probability'][0].max():.0f} %</b>")
+    if len(rr):
+        r = rr.iloc[0]; head_, body, foot = r["headline"], r["body"], f"Bulletin written {T.when(r['timestamp'])}"
+    else:
+        head_, body, foot = "Today's forecast for Karachi", "The written bulletin is produced at 6 am Karachi time and whenever a new alert appears.", ""
+    st.markdown(f"""<div class="news"><div class="news-mast"><span>Karachi weather bulletin</span><span class="news-time">{esc(T.day(n))} &nbsp;|&nbsp; {esc(T.t12(n))} Pakistan time</span></div>
+      <div class="news-head">{esc(head_)}</div>
+      <div class="news-grid"><div class="news-box"><h4>Right now</h4><div>{now_html}</div></div><div class="news-box"><h4>Next 24 hours</h4><div>{nxt_html}</div></div></div>
+      <div class="news-body">{esc(body)}</div><div class="news-foot">{esc(foot)}</div></div>""", unsafe_allow_html=True)
+
+@st.fragment
+def render_ops():
+    # ---------------- hazard check, all six metrics
     st.markdown("### Hazard check, next 24 hours")
     st.caption("Fixed rules check all six metrics. Levels never come from the AI.")
     if issued is None:
@@ -217,37 +307,11 @@ with tab_a:
             top = max(h_, key=lambda a: ORDER[a["level"]]) if h_ else None
             peak = G[key][0]
             rows.append({"Metric": label, "Peak in next 24 h": f"{peak.max():.1f} {unit}".strip() if key != "temperature_c" else f"{peak.min():.0f} to {peak.max():.0f} °C",
-                         "Status": top["level"].upper() if top else "Safe", "Rule": top["rule"] if top else "No hazard threshold reached",
+                         "Status": (EMO[top["level"]] + " " + top["level"].upper()) if top else "✅ Safe", "Rule": top["rule"] if top else "No hazard threshold reached",
                          "Around": hour_label(top["target_time"]) if top else ""})
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
-    st.markdown("### Alerts")
-    if alerts.empty:
-        st.info("No alerts have been issued yet.")
-    else:
-        latest_ts = alerts["timestamp"].max()
-        cur = alerts[alerts["timestamp"] == latest_ts]
-        st.caption(f"Latest alerts, issued {T.when(latest_ts)}")
-        for _, a in cur.sort_values("level", key=lambda s: s.map(ORDER), ascending=False).iterrows():
-            bg = T.LEVELS.get(a["level"], ("", "#FFF6D6"))[1]
-            name = next((m[1] for m in SIX if m[0] == a["metric"] or LEDGER_KEY.get(m[0]) == a["metric"]), "Rain chance" if a["metric"] == "rain_probability" else a["metric"])
-            sc_ = SPEC.get(a["metric"], (0, 0, 0, 0, 1.0))[4]
-            st.markdown(f"""<div class="card" style="background:{bg}"><b>{esc(name)}: {esc(a['level']).upper()}</b>
-              <span class="pill">{esc(a['rule'])}</span></div>""", unsafe_allow_html=True)
-            x = st.columns(3)
-            x[0].info(f"**General public**\n\n{a['general_public']}"); x[1].info(f"**Sensitive groups**\n\n{a['sensitive_groups']}"); x[2].info(f"**Outdoor workers**\n\n{a['outdoor_workers']}")
-        with st.expander(f"Alert history ({len(alerts)})"):
-            hh = alerts.sort_values("timestamp", ascending=False).head(200)
-            st.dataframe(pd.DataFrame({"Issued": T.when_series(hh["timestamp"]), "Metric": hh["metric"], "Level": hh["level"], "Rule": hh["rule"],
-                                       "General public": hh["general_public"]}), hide_index=True, width="stretch")
-
-    st.markdown("### Weather reports")
-    if reports.empty:
-        st.info("No reports yet.")
-    else:
-        rr = reports.sort_values("timestamp", ascending=False).head(30)
-        st.dataframe(pd.DataFrame({"Issued": T.when_series(rr["timestamp"]), "Headline": rr["headline"], "Report": rr["body"]}), hide_index=True, width="stretch")
-
+    # ---------------- agent calls
     st.markdown("### Agent calls")
     win = st.radio("Period", ["Last 24 hours", "Last 7 days", "All time"], horizontal=True, key="win")
     hrs_ = {"Last 24 hours": 24, "Last 7 days": 168, "All time": None}[win]
@@ -264,8 +328,10 @@ with tab_a:
         st.dataframe(pd.DataFrame({"When": T.when_series(bad["timestamp"]), "Agent": bad["agent"], "Model": bad["model"],
                                    "Reason": bad["response"].map(T.classify_error), "Details": bad["response"].str.slice(0, 200)}), hide_index=True, width="stretch")
 
+
 # ================================================================ EDA
-with tab_e:
+@st.fragment
+def render_e():
     st.markdown("### Exploratory data analysis")
     e_key = st.radio("Metric", [m[0] for m in SIX], horizontal=True, format_func=lambda k: SPEC[k][1], key="eda_metric", label_visibility="collapsed")
     _, e_label, e_unit, e_col, e_sc = SPEC[e_key]
@@ -301,7 +367,7 @@ with tab_e:
         by_h = loc.groupby(loc.index.hour).agg(["mean", "std"]).fillna(0)
         fh = go.Figure()
         fh.add_scatter(x=by_h.index, y=by_h["mean"] + by_h["std"], mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip")
-        fh.add_scatter(x=by_h.index, y=by_h["mean"] - by_h["std"], mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(111,168,220,0.25)", showlegend=False, hoverinfo="skip")
+        fh.add_scatter(x=by_h.index, y=by_h["mean"] - by_h["std"], mode="lines", line=dict(width=0), fill="tonexty", fillcolor="rgba(46,111,183,0.22)", showlegend=False, hoverinfo="skip")
         fh.add_scatter(x=by_h.index, y=by_h["mean"], mode="lines+markers", line=dict(color=BLUE, width=3), name="Average")
         fh.update_xaxes(title="Hour of day (Karachi)", dtick=2, tickvals=list(range(0, 24, 2)), ticktext=[f"{h % 12 or 12} {'am' if h < 12 else 'pm'}" for h in range(0, 24, 2)])
         p1.plotly_chart(style(fh, 300), width="stretch")
@@ -317,12 +383,13 @@ with tab_e:
             st.plotly_chart(style(fa, 280), width="stretch")
         st.markdown("#### How the six metrics relate")
         cm = pd.DataFrame({m[1]: feats[m[3]] * m[4] for m in SIX if m[3] in feats.columns}).corr()
-        hm = go.Figure(go.Heatmap(z=cm.values, x=cm.columns, y=cm.columns, zmin=-1, zmax=1, colorscale=[[0, ROSE], [0.5, "#FFFFFF"], [1, BLUE]],
+        hm = go.Figure(go.Heatmap(z=cm.values, x=cm.columns, y=cm.columns, zmin=-1, zmax=1, colorscale=[[0, ROSE], [0.5, "#F4F8FD"], [1, BLUE]],
                                   text=cm.round(2).values, texttemplate="%{text}", hovertemplate="%{x} vs %{y}: %{z:.2f}<extra></extra>"))
         st.plotly_chart(style(hm, 420), width="stretch")
 
 # ================================================================ EXPLAINABILITY
-with tab_x:
+@st.fragment
+def render_x():
     st.markdown("### Why does the model forecast what it forecasts?")
     idx_file = os.path.join(EXPLAIN_DIR, "index.json")
     if not os.path.exists(idx_file):
@@ -358,7 +425,8 @@ with tab_x:
             st.plotly_chart(style(fl, 380), width="stretch")
 
 # ================================================================ DRIFT
-with tab_d:
+@st.fragment
+def render_d():
     st.markdown("### Drift")
     if drift.empty:
         st.info("No drift checks yet. They run every hour.")
@@ -377,13 +445,13 @@ with tab_d:
         psi = T.drift_psi(last["details"])
         if not psi.empty:
             st.markdown("#### Data drift: PSI per feature (last 7 days vs training data)")
-            colors = [ROSE if v >= 0.25 else ("#F7D9A8" if v >= 0.1 else SKY) for v in psi["psi"]]
+            colors = ["#C8553D" if v >= 0.25 else ("#F2C879" if v >= 0.1 else SKY) for v in psi["psi"]]
             fig = go.Figure(go.Bar(x=psi["feature"], y=psi["psi"], marker_color=colors, hovertemplate="%{x}<br>PSI %{y:.2f}<extra></extra>"))
             fig.add_hline(y=0.25, line_dash="dash", line_color="#9DB7CF", annotation_text="drift threshold 0.25")
             fig.update_yaxes(type="log", title="PSI (log scale)"); fig.update_xaxes(tickformat=None)
             st.plotly_chart(style(fig, 300), width="stretch")
             psi["status"] = psi["psi"].map(T.psi_level)
-            pick = st.selectbox("Compare a feature", psi["key"], format_func=lambda k: f"{T.FRIENDLY.get(k, k)} ({psi.set_index('key').loc[k, 'status']})")
+            pick = st.selectbox("Compare a feature", psi["key"], key="drift_pick", format_func=lambda k: f"{T.FRIENDLY.get(k, k)} ({psi.set_index('key').loc[k, 'status']})")
             if pick in feats.columns and len(feats) > 200:
                 ref, cur_ = feats[pick].iloc[:-168].dropna(), feats[pick].iloc[-168:].dropna()
                 kx = KMH if pick == "wind_speed" else 1.0
@@ -435,7 +503,8 @@ with tab_d:
 # ================================================================ MODELS
 IN_USE = {"aw_target_aqi": "aqi", "aw_target_temp": "temperature_c", "aw_target_humidity": "humidity_pct", "aw_target_uv": "uv_index",
           "aw_target_wind_speed": "wind_speed_ms", "aw_rain_probability": "rain_probability"}
-with tab_m:
+@st.fragment
+def render_m():
     st.markdown("### Models against the simple guess")
     st.caption("The simple guess says tomorrow will be the same as now. Rain is judged by the Brier score on the chance of rain.")
     period = st.radio("Checked over", ["Last 3 days", "Last 7 days", "All checked forecasts"], horizontal=True, index=2, key="accwin")
@@ -445,7 +514,7 @@ with tab_m:
     else:
         verdicts = {"yes": "Yes", "no": "No", "same": "Uses the simple guess (no model beat it in testing)", "untestable": "No rain happened, cannot judge"}
         acc["Beats the simple guess?"] = acc["verdict"].map(verdicts)
-        colors = {"yes": SKY, "no": ROSE, "same": LAV, "untestable": "#DDE6EE"}
+        colors = {"yes": SKY, "no": ROSE, "same": LAV, "untestable": "#C9D6E6"}
         fig = go.Figure(go.Bar(x=acc["metric"], y=acc["gain_pct"].fillna(0), marker_color=[colors[v] for v in acc["verdict"]]))
         fig.add_hline(y=0, line_color="#9DB7CF"); fig.update_yaxes(title="% better than the simple guess"); fig.update_xaxes(tickformat=None)
         st.plotly_chart(style(fig, 300), width="stretch")
@@ -465,3 +534,14 @@ with tab_m:
         cols = ["Measurement", "version"] + [c_ for c_ in ("rmse", "rmse_gain_vs_naive", "brier") if c_ in m.columns] + ["In use"]
         st.dataframe(m[cols].rename(columns={"version": "Version", "rmse": "Validation error (RMSE)", "rmse_gain_vs_naive": "Better than simple guess %", "brier": "Rain score (lower is better)"}),
                      hide_index=True, width="stretch")
+
+# ================================================================ RENDER
+with tab_f: render_f()
+with tab_a:
+    render_alerts()
+    render_news()
+    render_ops()
+with tab_e: render_e()
+with tab_x: render_x()
+with tab_d: render_d()
+with tab_m: render_m()

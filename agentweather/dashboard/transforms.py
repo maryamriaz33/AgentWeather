@@ -24,7 +24,7 @@ MODEL_LABELS = {"aw_target_aqi": "Air quality (AQI)", "aw_target_temp": "Tempera
 AQI_BANDS = [(0, 50, "Good", "😊", "#D5F0E0"), (51, 100, "Moderate", "🙂", "#FFF5CC"),
              (101, 150, "Unhealthy for sensitive groups", "😷", "#FFE4C7"), (151, 200, "Unhealthy", "🤒", "#F9CDD3"),
              (201, 300, "Very unhealthy", "🤢", "#E6D3F3"), (301, 500, "Hazardous", "☠️", "#D9C2D9")]
-LEVELS = {"moderate": ("", "#FFF6D6"), "high": ("", "#FFE3CC"), "severe": ("", "#FAD4D8")}
+LEVELS = {"moderate": ("", "#FBEFC8"), "high": ("", "#F9DBC0"), "severe": ("", "#F2C4BE")}
 SCALE = {"wind_speed_ms": 3.6}          # stored in m/s, shown in km/h
 
 def k(metric):

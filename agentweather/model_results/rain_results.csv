@@ -1,6 +1,6 @@
 target,model,auc,pr_auc,brier,rmse,mae,r2
-rain_probability,naive_24h,0.5592,0.0381,0.0381,0.1951,0.0381,-0.763
-rain_probability,climatology,0.5,0.0221,0.0216,0.1469,0.0436,-0.0
-rain_probability,random_forest,0.8363,0.1492,0.0202,0.1421,0.0416,0.0638
-precip_mm,naive_24h,,,,0.0657,0.0178,-0.5725
-precip_mm,rf_prob_x_mean_amount,,,,0.0564,0.0268,-0.1616
+rain_probability,naive_24h,0.5586,0.0381,0.0382,0.1956,0.0382,-0.7571
+rain_probability,climatology,0.5,0.0223,0.0218,0.1475,0.0438,-0.0
+rain_probability,random_forest,0.8369,0.1571,0.0204,0.1427,0.0416,0.0638
+precip_mm,naive_24h,,,,0.0657,0.0178,-0.5702
+precip_mm,rf_prob_x_mean_amount,,,,0.0564,0.0266,-0.1571

@@ -14,7 +14,7 @@ except Exception:
     pass
 
 LAT, LON = 24.8607, 67.0011
-TTL_DATA, TTL_MODELS = 600, 6 * 3600          # seconds: live tables every 10 min, model registry every 6 h
+TTL_DATA, TTL_MODELS = 900, 6 * 3600          # seconds: live tables every 15 min, model registry every 6 h
 GROUPS = {  # key -> (feature group, version, columns to leave out because they are large and not shown)
     "features": ("weather_features", 3, None), "ledger": ("forecast_ledger", 1, None),
     "alerts": ("alert_log", 1, None), "reports": ("weather_report_log", 1, None),
@@ -101,7 +101,7 @@ def get_data(force=False):
         return s["data"] is not None and time.time() - s["at"] < TTL_DATA
     if fresh() and not force:
         return s["data"], s["meta"]
-    with st.status("Reading the latest data from Hopsworks ...", expanded=True) as status:
+    with st.sidebar.status("Reading the latest data from Hopsworks ...", expanded=False) as status:
         with s["lock"]:
             if fresh() and not force:
                 status.update(label="Data is up to date", state="complete", expanded=False)
@@ -128,18 +128,39 @@ def get_data(force=False):
                 status.update(label="Hopsworks not reachable - showing the last data we have", state="error", expanded=False)
     return s["data"], s["meta"]
 
-@st.cache_data(ttl=300, show_spinner=False)
+OWM_CODE = {2: 95, 3: 51, 5: 61, 6: 71, 7: 45}
+
+def _owm_code(i):
+    if i == 800: return 0
+    if i in (801, 802): return 2
+    if i in (803, 804): return 3
+    return OWM_CODE.get(i // 100, 3)
+
+@st.cache_data(ttl=180, show_spinner=False)
 def live_now():
-    """Current conditions straight from Open-Meteo (no key needed). Returns None if the service is unreachable."""
+    """Current conditions. Temperature, humidity and wind come from OpenWeather (the same source as the stored data and forecasts)
+    when OPENWEATHER_KEY is available, otherwise from Open-Meteo. UV and air quality come from Open-Meteo. Returns None if nothing is reachable."""
+    out = None
+    key = secret("OPENWEATHER_KEY")
+    if key:
+        try:
+            r = requests.get("https://api.openweathermap.org/data/2.5/weather", timeout=6, params={"lat": LAT, "lon": LON, "units": "metric", "appid": key})
+            r.raise_for_status(); w = r.json(); dt = w["dt"]
+            out = {"time": pd.Timestamp(dt, unit="s", tz="UTC"), "temp": w["main"]["temp"], "humidity": w["main"]["humidity"],
+                   "night": not (w["sys"]["sunrise"] <= dt <= w["sys"]["sunset"]), "precip": (w.get("rain") or {}).get("1h", 0.0), "cloud": (w.get("clouds") or {}).get("all"),
+                   "wind": w["wind"]["speed"], "wind_dir": w["wind"].get("deg"), "code": _owm_code(w["weather"][0]["id"]), "uv": None, "aqi": None, "pm25": None, "source": "OpenWeather"}
+        except Exception as e:
+            print("WARNING dashboard: OpenWeather unavailable:", e)
     try:
         w = requests.get("https://api.open-meteo.com/v1/forecast", timeout=6, params={
             "latitude": LAT, "longitude": LON, "timezone": "Asia/Karachi", "wind_speed_unit": "ms",
             "current": "temperature_2m,relative_humidity_2m,is_day,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m,weather_code,uv_index"})
         w.raise_for_status(); c = w.json()["current"]
-        out = {"time": pd.Timestamp(c["time"]).tz_localize("Asia/Karachi").tz_convert("UTC"), "temp": c.get("temperature_2m"),
-               "humidity": c.get("relative_humidity_2m"), "night": c.get("is_day") == 0, "precip": c.get("precipitation"),
-               "cloud": c.get("cloud_cover"), "wind": c.get("wind_speed_10m"), "wind_dir": c.get("wind_direction_10m"),
-               "code": c.get("weather_code"), "uv": c.get("uv_index"), "aqi": None, "pm25": None}
+        om = {"time": pd.Timestamp(c["time"]).tz_localize("Asia/Karachi").tz_convert("UTC"), "temp": c.get("temperature_2m"),
+              "humidity": c.get("relative_humidity_2m"), "night": c.get("is_day") == 0, "precip": c.get("precipitation"),
+              "cloud": c.get("cloud_cover"), "wind": c.get("wind_speed_10m"), "wind_dir": c.get("wind_direction_10m"),
+              "code": c.get("weather_code"), "uv": c.get("uv_index"), "aqi": None, "pm25": None, "source": "Open-Meteo"}
+        out = {**om, **{k: v for k, v in out.items() if k != "uv" and v is not None}, "uv": om["uv"]} if out else om
         try:
             a = requests.get("https://air-quality-api.open-meteo.com/v1/air-quality", timeout=6, params={
                 "latitude": LAT, "longitude": LON, "timezone": "Asia/Karachi", "current": "us_aqi,pm2_5"})
@@ -147,11 +168,9 @@ def live_now():
             out["aqi"], out["pm25"] = ac.get("us_aqi"), ac.get("pm2_5")
         except Exception:
             pass
-        return out
     except Exception as e:
-        print("WARNING dashboard: live conditions unavailable:", e)
-        return None
-
+        print("WARNING dashboard: Open-Meteo unavailable:", e)
+    return out
 
 @st.cache_data(ttl=1800, show_spinner=False)
 def history_fill(days=8):
