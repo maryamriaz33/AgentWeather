@@ -175,7 +175,7 @@ async function aDrift() {
   const d = S.drift; if (!d || d.empty) return;
   plot("psi", d.psi_fig); plot("otplot", d.over_time);
   const sel = $("#cmp");
-  if (sel) { const go = async () => { try { plot("cmpplot", (await api(`/api/drift/compare?feature=${sel.value}`)).fig); } catch (e) { } }; sel.onchange = go; $$("details").forEach(x => x.addEventListener("toggle", () => { if (x.open && x.contains(sel)) go(); })); }
+  if (sel) { const go = async () => { const el = $("#cmpplot"); try { const f = (await api(`/api/drift/compare?feature=${sel.value}`)).fig; if (f) { el.textContent = ""; plot("cmpplot", f); } else { if (window.Plotly) Plotly.purge(el); el.innerHTML = '<div class="empty">Not enough data to compare this feature yet.</div>'; } } catch (e) { el.innerHTML = '<div class="empty">Could not load the comparison.</div>'; } }; sel.onchange = go; $$("details").forEach(x => x.addEventListener("toggle", () => { if (x.open && x.contains(sel)) go(); })); }
   if (d.rolling.length) {
     ui.roll = ui.roll || d.rolling[0].key;
     const draw = async () => { try { plot("rollplot", (await api(`/api/drift/rolling?metric=${ui.roll}`)).fig); } catch (e) { } };

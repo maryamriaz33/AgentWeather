@@ -21,3 +21,9 @@ def safe_insert(fg, df, key="timestamp", tries=3, wait=True, pause=45):
             if todo.empty:
                 print("[safe_insert] rows are already stored, nothing left to write"); return True
     raise RuntimeError(f"insert into {fg.name} failed after {tries} attempts")
+def soft_insert(fg, df, **kw):
+    try:
+        return safe_insert(fg, df, **kw)
+    except Exception as e:
+        print(f"WARNING: could not write {fg.name}, continuing: {str(e)[:150]}")
+        return False

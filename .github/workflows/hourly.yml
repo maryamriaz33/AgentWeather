@@ -36,3 +36,6 @@ jobs:
         run: python agentweather/src/feature_pipeline.py
       - name: Run agents
         run: python agentweather/src/run_agents.py
+      - name: Check Hopsworks jobs
+        if: always()
+        run: python agentweather/src/check_jobs.py

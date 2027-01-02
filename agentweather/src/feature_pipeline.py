@@ -4,15 +4,32 @@ from ingest import fetch_all
 from fuse_impute import fuse, impute, NUM_COLS
 from features import add_features
 from targets import sync_targets
-from safe_write import safe_insert
+from safe_write import safe_insert, soft_insert
 
-VERSION = 3
+VERSION = 3          # weather_features and weather_targets
+RAW_FIRST = 4        # raw_observations versions are tried in order: 4, 5, 6 ... (see get_groups)
+MIN_RAW_ROWS = 48    # fewer raw rows than this means the group is new or was reset: backfill first
+
+def _has_job(fg):
+    try:
+        fg.materialization_job
+        return True
+    except Exception:
+        return False
 
 def get_groups(fs):
-    kw = dict(version=VERSION, primary_key=["timestamp"], event_time="timestamp", time_travel_format="HUDI", statistics_config={"enabled": False})
-    raw_fg = fs.get_or_create_feature_group(name="raw_observations", description="Raw hourly observations", **kw)
-    feat_fg = fs.get_or_create_feature_group(name="weather_features", description="Imputed and engineered hourly features", **kw)
-    tgt_fg = fs.get_or_create_feature_group(name="weather_targets", description="24h-ahead targets, written once the future observation exists", **kw)
+    kw = dict(primary_key=["timestamp"], event_time="timestamp", time_travel_format="HUDI", statistics_config={"enabled": False})
+    raw_fg = None
+    for v in range(RAW_FIRST, RAW_FIRST + 8):       # newest raw version that has a working materialization job
+        fg = fs.get_or_create_feature_group(name="raw_observations", description="Raw hourly observations", version=v, **kw)
+        if _has_job(fg):
+            raw_fg = fg
+            break
+        print(f"[raw] version {v} has no materialization job, trying the next one")
+    if raw_fg is None:
+        raise RuntimeError("no usable raw_observations version")
+    feat_fg = fs.get_or_create_feature_group(name="weather_features", description="Imputed and engineered hourly features", version=VERSION, **kw)
+    tgt_fg = fs.get_or_create_feature_group(name="weather_targets", description="24h-ahead targets, written once the future observation exists", version=VERSION, **kw)
     return raw_fg, feat_fg, tgt_fg
 
 def run():
@@ -30,7 +47,13 @@ def run():
         print("No history yet:", e)
         hist = pd.DataFrame()
 
-    if len(hist) and (pd.to_datetime(hist["timestamp"], utc=True) == ts).any():
+    if len(hist) < MIN_RAW_ROWS:                     # new or reset raw group: rebuild history first, so features are not built from one row
+        print(f"Raw history has only {len(hist)} rows, running the backfill first")
+        import backfill                              # imported here because backfill imports this file
+        backfill.run()
+        return
+
+    if (pd.to_datetime(hist["timestamp"], utc=True) == ts).any():
         print("Hour already stored, skipping insert:", ts)
         return
 
@@ -41,7 +64,7 @@ def run():
     for d in (new, latest):
         d["timestamp"] = pd.to_datetime(d["timestamp"], utc=True).astype("datetime64[us, UTC]")
 
-    safe_insert(raw_fg, new)
+    soft_insert(raw_fg, new)                         # a raw-group problem must not stop features, forecasts and alerts
     safe_insert(feat_fg, latest)
     try:
         sync_targets(full, tgt_fg)

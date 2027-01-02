@@ -346,7 +346,7 @@ def drift_block(drift, feats, led, models, calls):
         v = md.get(key)
         if not v: continue
         n_, need = v.get("points", 0), v.get("needed", 24)
-        row = {"name": label + (f" ({unit})" if unit else ""), "status": v.get("status"), "status_txt": MSTATE.get(v.get("status"), "–"), "checked": f"{n_}" if n_ >= need else f"{n_} of {need}", "errors": "–", "ratio": "–"}
+        row = {"name": label + (f" ({unit})" if unit else ""), "status": v.get("status"), "status_txt": MSTATE.get(v.get("status"), "Older check"), "checked": f"{n_}" if n_ >= need else f"{n_} of {need}", "errors": "–", "ratio": "–"}
         if "recent_rmse" in v:
             row.update({"errors": pair_text(v["recent_rmse"], v["valid_rmse"], kk), "ratio": f"{v['ratio']:.2f}"})
         rows.append(row)
@@ -379,12 +379,16 @@ def drift_block(drift, feats, led, models, calls):
 
 def drift_compare(snap, feature):
     D = snap["data"]; feats, drift = D["features"], D["drift"]
-    if drift.empty or feature not in feats.columns:
+    if feats.empty or feature not in feats.columns:
         return None
-    meta = T.parse_details(drift.iloc[-1]["details"]).get("meta", {})
-    if not (meta.get("ref_end") and meta.get("cur_start")):
+    meta = T.parse_details(drift.iloc[-1]["details"]).get("meta", {}) if not drift.empty else {}
+    if meta.get("ref_end") and meta.get("cur_start"):
+        ref_end, cur_start = pd.Timestamp(meta["ref_end"]), pd.Timestamp(meta["cur_start"])
+    else:                                              # older checks did not store the ranges: last 7 days against everything before
+        cur_start = feats.index[-1] - pd.Timedelta(hours=168); ref_end = cur_start
+    ref = feats.loc[feats.index <= ref_end, feature].dropna(); cur = feats.loc[feats.index >= cur_start, feature].dropna()
+    if len(ref) < 10 or len(cur) < 10:
         return None
-    ref = feats.loc[feats.index <= pd.Timestamp(meta["ref_end"]), feature].dropna(); cur = feats.loc[feats.index >= pd.Timestamp(meta["cur_start"]), feature].dropna()
     kx = KMH if feature == "wind_speed" else 1.0
     h = go.Figure()
     h.add_histogram(x=L(ref * kx), name="Training", histnorm="probability density", marker_color=SKY, opacity=0.65)

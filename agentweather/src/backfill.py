@@ -6,7 +6,7 @@ from fuse_impute import fuse, impute, NUM_COLS
 from features import add_features
 from targets import sync_targets
 from feature_pipeline import get_groups
-from safe_write import safe_insert
+from safe_write import safe_insert, soft_insert
 
 DAYS = 90
 W_MAP = {"temperature_2m": "temp_owm", "relative_humidity_2m": "humidity_owm", "pressure_msl": "pressure",
@@ -43,7 +43,7 @@ def run():
 
     if len(bf):
         b = bf.copy(); b["timestamp"] = pd.to_datetime(b["timestamp"], utc=True).astype("datetime64[us, UTC]")
-        safe_insert(raw_fg, b)
+        soft_insert(raw_fg, b)          # a raw-group problem must not stop the features below
 
     have = pd.DatetimeIndex(pd.to_datetime(feat_fg.read()["timestamp"], utc=True)) if feat_fg.id else pd.DatetimeIndex([], tz="UTC")
     need = full[~full.index.isin(have)].reset_index()
