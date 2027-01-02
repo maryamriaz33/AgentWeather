@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karachi Weather Monitor</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v={{ v }}">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" defer></script>
+<script src="{{ url_for('static', filename='app.js') }}?v={{ v }}" defer></script>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="brand">AgentWeather<span>Karachi, Pakistan</span></div>
+    <div class="clock"><div id="clock-time">--:--</div><div id="clock-date"></div></div>
+    <div id="side-body"><div class="skel" style="height:420px"></div></div>
+  </aside>
+  <main class="main">
+    <header class="top">
+      <h1>Weather Monitoring Dashboard</h1>
+      <div class="sync"><span class="dot"></span><span id="sync-text">Connecting</span></div>
+    </header>
+    <div id="stale" class="banner" hidden></div>
+    <nav class="boxes" id="boxes"></nav>
+    <section class="panel" id="panel"><div class="skel" style="height:320px"></div><div class="skel" style="height:220px;margin-top:16px"></div></section>
+  </main>
+</div>
+</body>
+</html>

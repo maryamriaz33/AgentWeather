@@ -1,5 +1,5 @@
 """Explainability (SHAP + LIME) for the forecast models. Run locally after training:  python explain.py
-Writes small CSV/JSON files to agentweather/dashboard/explain/ which the dashboard reads (commit them)."""
+Writes small CSV/JSON files to agentweather/web/explain/ which the dashboard reads (commit them)."""
 import json
 import os
 import numpy as np
@@ -9,7 +9,7 @@ from lime.lime_tabular import LimeTabularExplainer
 import train_classical as tc
 import rain_model as rm
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dashboard", "explain")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "explain")
 LABEL = {"aqi": "Air quality (AQI)", "temperature": "Temperature", "humidity": "Humidity", "uv": "UV index",
          "wind": "Wind speed", "rain": "Chance of rain"}
 TARGET = {"aqi": "target_aqi", "temperature": "target_temp", "humidity": "target_humidity", "uv": "target_uv", "wind": "target_wind_speed"}

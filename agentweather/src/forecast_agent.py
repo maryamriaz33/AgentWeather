@@ -6,23 +6,26 @@ import numpy as np
 import pandas as pd
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 import rain_model as rm
+from registry_utils import best_model
 
 TARGET_BASE = {"target_aqi": "aqi", "target_temp": "temp_owm", "target_humidity": "humidity_owm", "target_uv": "uv_index",
                "target_wind_speed": "wind_speed", "target_wind_u": "wind_u", "target_wind_v": "wind_v"}
 METRIC_OF = {"target_aqi": "aqi", "target_temp": "temperature_c", "target_humidity": "humidity_pct", "target_uv": "uv_index", "target_wind_speed": "wind_speed_ms"}
 RAIN_COLS = ["temp_owm", "humidity_owm", "pressure", "wind_speed", "clouds", "precip_mm"]
 
-def load_bundle(mr, name, metric="rmse", direction="min"):
-    """Download the current best registered model and load it. Returns {'error': ...} instead of raising."""
+def load_bundle(mr, name, metric=None, direction=None, rain=None):
+    """Download the registered model with the best improvement over the simple guess and load it. Returns {'error': ...} instead of raising."""
     try:
-        m = mr.get_best_model(name, metric, direction); path = m.download()
+        rain = (name == "aw_rain_probability") if rain is None else rain
+        m = best_model(mr, name, rain); path = m.download(); tm = m.training_metrics or {}
         meta_file = glob.glob(os.path.join(path, "**", "meta.json"), recursive=True)[0]; d = os.path.dirname(meta_file)
         meta = json.load(open(meta_file)); fam = meta["family"]
         if fam in ("classical_ml", "rain"): obj = joblib.load(os.path.join(d, "model.joblib"))
         elif fam == "statistical": obj = meta["sarimax"]
+        elif fam == "baseline": obj = None
         else:
             import torch; obj = torch.load(os.path.join(d, "lstm.pt"), weights_only=False)
-        return {"meta": meta, "obj": obj, "version": int(m.version), "gain": (m.training_metrics or {}).get("rmse_gain_vs_naive")}
+        return {"meta": meta, "obj": obj, "version": int(m.version), "gain": tm.get("brier_skill" if rain else "rmse_gain_vs_naive")}
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}"}
 
@@ -44,7 +47,8 @@ def _batch(b, hist, target, n):
     """24h-ahead forecasts from each of the last n origins (one per hour), so every hour of the next 24 h is covered."""
     base = TARGET_BASE[target]; naive = hist[base].iloc[-n:].astype(float).to_numpy()
     if "error" in b: return naive, f"naive_fallback ({b['error'][:70]})"
-    if b["gain"] is not None and b["gain"] < 0: return naive, f"naive_24h ({b['meta']['model']} v{b['version']} does not beat naive)"
+    if b["meta"]["family"] == "baseline": return naive, f"naive_24h (v{b['version']}: no trained model beat it in validation)"
+    if b["gain"] is not None and b["gain"] <= 0: return naive, f"naive_24h ({b['meta']['model']} v{b['version']} does not beat naive)"
     src = f"{b['meta']['model']} v{b['version']}"
     try:
         meta = b["meta"]
@@ -56,6 +60,7 @@ def _batch(b, hist, target, n):
 
 def _rain_batch(b, hist, n):
     err = b["error"][:70] if "error" in b else ""
+    if not err and b.get("gain") is not None and b["gain"] <= 0: err = f"rain model v{b['version']} does not beat the simple baseline"
     if not err:
         try:
             rf = rm.rain_features(hist[RAIN_COLS]); o = b["obj"]
@@ -73,7 +78,7 @@ def run_forecast(mr, hist, n=24):
         raw[t], s = _batch(load_bundle(mr, f"aw_{t}"), hist, t, n)
         if t in METRIC_OF: src[METRIC_OF[t]] = s
     src["wind_direction_deg"] = "from wind_u/wind_v forecasts"
-    p, mm, s = _rain_batch(load_bundle(mr, "aw_rain_probability", "brier", "min"), hist, n)
+    p, mm, s = _rain_batch(load_bundle(mr, "aw_rain_probability", rain=True), hist, n)
     src["rain_probability"] = src["precip_mm"] = s
     path = []
     for j, o in enumerate(origins):

@@ -58,13 +58,8 @@ def lstm_preds(df, tr, va, epochs=100, patience=10, seed=42):
     return pd.DataFrame(p, index=va.index, columns=list(TARGETS)), bundle
 
 def evaluate():
-    df, feats = tc.load_dataset()
-    seg = (df.index.to_series().diff() != pd.Timedelta("1h")).cumsum(); n_gaps = int(seg.iloc[-1]) - 1
-    if n_gaps:
-        print(f"WARNING: {n_gaps} gap(s) in the hourly index, training on the most recent gap-free stretch only")
-        df = df[seg == seg.value_counts().idxmax()]
-    assert len(df) >= 1000, f"only {len(df)} gap-free rows: rerun backfill.py and check the hourly workflow"
-    tr, va = time_split(df)
+    df, feats = tc.load_dataset(); tr, va = time_split(df)
+    assert (df.index.to_series().diff().dropna() == pd.Timedelta("1h")).all(), "gaps in hourly index: rerun backfill.py"
     print(f"rows {len(df)} | train {len(tr)} | validation {len(va)} ({va.index.min()} -> {va.index.max()}) | features {len(feats)}")
     t0 = time.time(); lstm, lstm_art = lstm_preds(df, tr, va); print(f"lstm done in {time.time() - t0:.0f}s")
     rows, arts = [], {}
@@ -78,15 +73,26 @@ def evaluate():
         arts[(tgt, "lstm")] = lstm_art
         rows.append({"target": tgt, "model": "lstm", "family": "deep_learning", **scores(y, lstm[tgt])})
         print(f"{tgt} done in {time.time() - t0:.0f}s")
-    res = pd.DataFrame(rows); nr = res[res["model"] == "naive_24h"].set_index("target")["rmse"]
-    res["rmse_gain_vs_naive_%"] = ((1 - res["rmse"] / res["target"].map(nr)) * 100).replace([np.inf, -np.inf], np.nan)
+    res = pd.DataFrame(rows); nrow = res[res["model"] == "naive_24h"].set_index("target")
+    for k in ("rmse", "mae"):
+        res[f"{k}_gain_vs_naive_%"] = ((1 - res[k] / res["target"].map(nrow[k])) * 100).replace([np.inf, -np.inf], np.nan)
     res = res.round(4); os.makedirs(tc.OUT, exist_ok=True); res.to_csv(f"{tc.OUT}/model_comparison.csv", index=False)
     print(res.to_string(index=False))
     cand = res[res["model"] != "naive_24h"]; best = cand.loc[cand.groupby("target")["rmse"].idxmin()].copy()
-    best["beats_naive"] = best["rmse"] < best["target"].map(nr)
+    best["naive_rmse"], best["naive_mae"] = best["target"].map(nrow["rmse"]), best["target"].map(nrow["mae"])
+    best["beats_naive"] = best["rmse"] < best["naive_rmse"]
+    best = best.rename(columns={"model": "best_trained_model", "family": "best_trained_family", "rmse_gain_vs_naive_%": "best_trained_gain_%"})
+    # what is really used: the trained model only if it beats the simple guess on the same validation rows, otherwise the simple guess (gain 0)
+    best["used_model"] = np.where(best["beats_naive"], best["best_trained_model"], "naive_24h")
+    best["used_family"] = np.where(best["beats_naive"], best["best_trained_family"], "baseline")
+    best["used_gain_%"] = np.where(best["beats_naive"], best["best_trained_gain_%"], 0.0)
+    best["val_rows"] = len(va)
     best.to_csv(f"{tc.OUT}/best_models.csv", index=False)
-    print("\nBest model per target (lowest RMSE, naive excluded):"); print(best[["target", "model", "family", "rmse", "rmse_gain_vs_naive_%", "beats_naive"]].to_string(index=False))
-    return res, best, arts, feats
+    print("\nModel used per target (a trained model is used only if it beats the simple guess on the same validation rows):")
+    print(best[["target", "best_trained_model", "best_trained_gain_%", "beats_naive", "used_model", "used_gain_%"]].to_string(index=False))
+    ts = lambda x: float(pd.Timestamp(x).timestamp())
+    info = {"val_rows": len(va), "val_start_ts": ts(va.index.min()), "val_end_ts": ts(va.index.max()), "train_end_ts": ts(tr.index.max())}
+    return res, best, arts, feats, info, va
 
 if __name__ == "__main__":
     evaluate()

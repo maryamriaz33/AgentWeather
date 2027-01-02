@@ -67,3 +67,15 @@ def report_state(fs, previous_issued_at):
         except Exception:
             pass
     return last, keys
+
+def drift_state(fs, n=2):
+    """(time of the last retraining trigger or None, the last n drift checks as dicts, newest first)."""
+    try:
+        df = fs.get_feature_group("drift_log", version=1).read()
+        df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True); df = df.sort_values("timestamp")
+        trig = df[df["triggered"] == True]
+        last = trig["timestamp"].max() if len(trig) else None
+        hist = df.tail(n).iloc[::-1][["data_drift", "model_drift"]].to_dict("records")
+        return last, hist
+    except Exception:
+        return None, []

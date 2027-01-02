@@ -1,6 +1,12 @@
 import json
+import os
+import sys
+
 import numpy as np
 import pandas as pd
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import pairs as P          # the same pairing code the Drift Agent uses, so the dashboard and the agent judge identical data
 
 TZ = "Asia/Karachi"
 # forecast metric -> (label, unit, observed feature column or None, emoji)
@@ -118,20 +124,7 @@ def _col(df, options):
     return next((c for c in options if c in df.columns), None)
 
 def norm_ledger(ledger):
-    empty = pd.DataFrame(columns=["metric", "value", "target_time", "issued_at", "source"])
-    if ledger is None or ledger.empty:
-        return empty
-    mc = _col(ledger, ["metric", "target", "name", "variable"])
-    vc = _col(ledger, ["value", "forecast", "prediction", "yhat"])
-    sc = _col(ledger, ["source", "model", "method"])
-    if not (mc and vc and "target_time" in ledger.columns):
-        return empty
-    d = pd.DataFrame({"metric": ledger[mc], "value": pd.to_numeric(ledger[vc], errors="coerce"),
-                      "target_time": pd.to_datetime(ledger["target_time"], utc=True)})
-    d["issued_at"] = pd.to_datetime(ledger["issued_at"], utc=True) if "issued_at" in ledger.columns else d["target_time"] - pd.Timedelta(hours=24)
-    d["source"] = ledger[sc] if sc else ""
-    d = d.dropna(subset=["value"]).sort_values("issued_at")
-    return d.drop_duplicates(["metric", "target_time"], keep="last").reset_index(drop=True)
+    return P.norm_ledger(ledger)
 
 def latest_forecast(led):
     if led.empty:
@@ -145,13 +138,8 @@ def next_24h(led, metric, now):
     return d.sort_values("target_time")
 
 def matured_pairs(led, feats, metric):
-    col = METRICS[metric][2]
-    if col is None or feats.empty or col not in feats.columns:
-        return pd.DataFrame()
-    obs = feats[col].rename("actual").to_frame()
-    obs["simple_guess"] = feats[col].shift(24)
-    d = led[led["metric"] == metric].set_index("target_time")[["value"]].rename(columns={"value": "forecast"})
-    out = d.join(obs, how="inner").dropna().sort_index()
+    """Forecasts already checked against real readings: forecast, actual and simple guess (the reading 24 h earlier)."""
+    out = P.pair_table(led, feats, metric)
     return out if k(metric) == 1.0 else out * k(metric)
 
 def next24_grid(led, metric, now):
@@ -161,46 +149,52 @@ def next24_grid(led, metric, now):
     s = d.reindex(idx)
     return s.interpolate(limit_direction="both"), s.isna()
 
-def rain_pairs(led, feats):
-    """Chance-of-rain forecasts vs whether it really rained (> 0.1 mm) and vs 'it rained 24 h ago'."""
-    if feats.empty or "precip_mm" not in feats.columns:
-        return pd.DataFrame()
-    obs = (feats["precip_mm"] > 0.1).astype(float).rename("actual").to_frame()
-    obs["simple_guess"] = obs["actual"].shift(24)
-    d = led[led["metric"] == "rain_probability"].set_index("target_time")[["value"]].rename(columns={"value": "forecast"})
-    d["forecast"] = d["forecast"].clip(0, 100).map(lambda v: v / 100 if v > 1 else v)
-    return d.join(obs, how="inner").dropna().sort_index()
+def _model_row(models, name):
+    if models is None or models.empty or "model" not in models.columns: return {}
+    r = models[models["model"] == name]
+    return r.iloc[0].to_dict() if len(r) else {}
 
-def accuracy(led, feats, hours=None):
-    """Matured forecasts vs observed values and vs the 'same as 24 hours ago' guess.
-    verdict: yes / no / same (the system deliberately uses the simple guess) / untestable."""
+MIN_CHECKED, TIE_PCT = 24, 1.0      # forecasts needed before a verdict; differences smaller than this many % count as "about the same"
+
+def _verdict(gain, n, uses_naive=False):
+    if uses_naive: return "same"
+    if n < MIN_CHECKED or gain is None or pd.isna(gain): return "collecting"
+    return "yes" if gain >= TIE_PCT else ("no" if gain <= -TIE_PCT else "tie")
+
+def accuracy(led, feats, hours=None, models=None):
+    """Live check: forecasts already compared with real readings, against the simple guess, on the same rows."""
     rows = []
     for m in ("aqi", "temperature_c", "humidity_pct", "uv_index", "wind_speed_ms"):
         d = matured_pairs(led, feats, m)
         if hours and len(d):
             d = d[d.index > d.index.max() - pd.Timedelta(hours=hours)]
-        if len(d) < 5:
+        if len(d) < 1:
             continue
-        label = METRICS[m][0]
         srcs = led[led["metric"] == m].sort_values("issued_at")["source"]
         uses_naive = len(srcs) > 0 and str(srcs.iloc[-1]).startswith("naive")
-        rmse = float(np.sqrt(np.mean((d["forecast"] - d["actual"]) ** 2)))
-        nrmse = float(np.sqrt(np.mean((d["simple_guess"] - d["actual"]) ** 2)))
-        gain = round(100 * (nrmse - rmse) / nrmse, 1) if nrmse > 0 else np.nan
-        verdict = "same" if uses_naive else ("yes" if gain > 0 else "no")
-        rows.append({"metric": label, "key": m, "measure": "RMSE", "forecasts": len(d), "typical_error": round(float(np.mean(np.abs(d["forecast"] - d["actual"]))), 2),
-                     "model_error": round(rmse, 3), "simple_guess_error": round(nrmse, 3), "gain_pct": gain, "verdict": verdict})
-    r = rain_pairs(led, feats)
+        rmse = float(np.sqrt(np.mean((d["forecast"] - d["actual"]) ** 2))); nrmse = float(np.sqrt(np.mean((d["naive"] - d["actual"]) ** 2)))
+        gain = 100 * (nrmse - rmse) / nrmse if nrmse > 0 else np.nan
+        verdict = _verdict(gain, len(d), uses_naive)
+        reg = _model_row(models, MODEL_OF.get(m, ""))
+        rows.append({"metric": METRICS[m][0], "key": m, "measure": "RMSE", "forecasts": len(d), "model_error": round(rmse, 3), "simple_guess_error": round(nrmse, 3),
+                     "gain_pct": 0.0 if uses_naive else (round(gain, 1) if verdict not in ("collecting",) and pd.notna(gain) else np.nan), "verdict": verdict,
+                     "valid_gain_pct": 0.0 if uses_naive else (round(float(reg["rmse_gain_vs_naive"]), 1) if pd.notna(reg.get("rmse_gain_vs_naive", np.nan)) else np.nan)})
+    r = P.rain_pair_table(led, feats)
     if hours and len(r):
         r = r[r.index > r.index.max() - pd.Timedelta(hours=hours)]
-    if len(r) >= 5:
-        b, nb = float(np.mean((r["forecast"] - r["actual"]) ** 2)), float(np.mean((r["simple_guess"] - r["actual"]) ** 2))
-        testable = r["actual"].sum() + r["simple_guess"].sum() > 0
-        gain = round(100 * (nb - b) / nb, 1) if nb > 0 else np.nan
-        rows.append({"metric": "Chance of rain", "key": "rain_probability", "measure": "Brier score", "forecasts": len(r),
-                     "typical_error": round(float(np.mean(np.abs(r["forecast"] - r["actual"]))), 3), "model_error": round(b, 4),
-                     "simple_guess_error": round(nb, 4), "gain_pct": gain, "verdict": ("yes" if gain > 0 else "no") if testable else "untestable"})
+    if len(r) >= 1:
+        reg = _model_row(models, "aw_rain_probability")
+        bs = P.brier_stats(r, reg.get("base_rate") if reg else None)
+        enough = bs["events"] >= 5 and len(r) >= MIN_CHECKED
+        gain = bs["skill_pct"] if (enough and bs["skill_pct"] is not None) else np.nan
+        rows.append({"metric": "Chance of rain", "key": "rain_probability", "measure": "Brier score", "forecasts": len(r), "events": bs["events"],
+                     "model_error": round(bs["brier"], 4) if enough else np.nan,
+                     "simple_guess_error": round(min(x for x in (bs["naive_brier"], bs["clim_brier"]) if x is not None), 4) if enough else np.nan,
+                     "gain_pct": round(gain, 1) if pd.notna(gain) else np.nan, "verdict": _verdict(gain, len(r)) if enough else "untestable",
+                     "valid_gain_pct": round(float(reg["brier_skill"]), 1) if pd.notna(reg.get("brier_skill", np.nan)) else np.nan})
     return pd.DataFrame(rows)
+
+MODEL_OF = {"aqi": "aw_target_aqi", "temperature_c": "aw_target_temp", "humidity_pct": "aw_target_humidity", "uv_index": "aw_target_uv", "wind_speed_ms": "aw_target_wind_speed"}
 
 # ---------------------------------------------------------------- agent logs
 def call_stats(calls):
@@ -220,6 +214,29 @@ def health(stats):
     if stats["last_ok"]:
         return "warning", "Working now, with some earlier failures in this period"
     return "error", "The latest AI call failed, standard wording is being used"
+
+def parse_details(details_json):
+    try:
+        d = json.loads(details_json)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+def drift_status(row):
+    """('data', 'model') each one of normal / drift / insufficient_data, from the stored details (older rows: from the flags)."""
+    det = parse_details(row.get("details", "{}")); st = det.get("status") or {}
+    return (st.get("data") or ("drift" if row.get("data_drift") else "normal"), st.get("model") or ("drift" if row.get("model_drift") else "normal"))
+
+def feature_scores(details_json):
+    """One row per monitored feature: PSI, its threshold and noise floor, KS p-value, size of the shift, verdict."""
+    d = parse_details(details_json).get("data") or {}
+    rows = []
+    for key, v in d.items():
+        thr = v.get("threshold", 0.25)
+        rows.append({"key": key, "Feature": FRIENDLY.get(key, key), "PSI": v.get("psi"), "Drift threshold": thr, "Noise floor": v.get("noise_floor"),
+                     "KS p-value": v.get("ks_p"), "Shift (std dev)": v.get("shift_sd"),
+                     "Drifted": v.get("drifted", bool(v.get("psi", 0) >= thr and v.get("ks_p", 1) < 0.01))})
+    return pd.DataFrame(rows).sort_values("PSI", ascending=False) if rows else pd.DataFrame()
 
 def drift_psi(details_json):
     try:

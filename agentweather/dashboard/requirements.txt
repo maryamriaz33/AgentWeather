@@ -1,9 +1,0 @@
-streamlit
-plotly
-pandas
-numpy
-requests
-pyarrow
-deltalake
-python-dotenv
-hopsworks[python]==5.2.*

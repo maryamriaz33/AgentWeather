@@ -1,0 +1,11 @@
+flask>=3.0
+gunicorn>=22.0
+plotly==5.24.1
+pandas>=2.2
+numpy>=1.26
+scipy>=1.11
+requests>=2.31
+pyarrow
+deltalake
+python-dotenv
+hopsworks[python]==5.2.*

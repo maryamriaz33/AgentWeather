@@ -46,14 +46,24 @@ def run():
     if va["y_rain"].sum() < 15: print("WARNING: very few rainy hours in validation, scores are unreliable")
 
     clf = RandomForestClassifier(n_estimators=300, min_samples_leaf=10, n_jobs=-1, random_state=42).fit(tr[feats], tr["y_rain"])
-    p = clf.predict_proba(va[feats])[:, 1]; amt = tr.loc[tr["y_rain"] == 1, "y_mm"].mean()
-    rows = [{"target": "rain_probability", "model": "naive_24h", **prob_scores(va["y_rain"], va["rain_now"])},
-            {"target": "rain_probability", "model": "climatology", **prob_scores(va["y_rain"], np.full(len(va), tr["y_rain"].mean()))},
-            {"target": "rain_probability", "model": "random_forest", **prob_scores(va["y_rain"], p)}]
-    mm = lambda y, q: {"rmse": float(np.sqrt(mean_squared_error(y, q))), "mae": float(mean_absolute_error(y, q)), "r2": float(r2_score(y, q))}
+    p = clf.predict_proba(va[feats])[:, 1]; amt = tr.loc[tr["y_rain"] == 1, "y_mm"].mean(); base = float(tr["y_rain"].mean())
+    y = va["y_rain"]; n_events = int(y.sum())
+    s_naive, s_clim, s_rf = prob_scores(y, va["rain_now"]), prob_scores(y, np.full(len(va), base)), prob_scores(y, p)
+    best_base = min(s_naive["brier"], s_clim["brier"])           # the forecast must beat the better of: "same as 24 h ago" and "always the long-run rain frequency"
+    skill = float(100 * (1 - s_rf["brier"] / best_base)) if best_base > 0 else np.nan
+    extra = {"n_val": len(va), "n_events": n_events, "base_rate": round(base, 4), "reliable": n_events >= 30}
+    rows = [{"target": "rain_probability", "model": "naive_24h", **s_naive, "brier_skill_%": 0.0, **extra},
+            {"target": "rain_probability", "model": "climatology", **s_clim, "brier_skill_%": float(100 * (1 - s_clim["brier"] / s_naive["brier"])) if s_naive["brier"] > 0 else np.nan, **extra},
+            {"target": "rain_probability", "model": "random_forest", **s_rf, "brier_skill_%": skill, **extra}]
+    mm = lambda y_, q: {"rmse": float(np.sqrt(mean_squared_error(y_, q))), "mae": float(mean_absolute_error(y_, q)), "r2": float(r2_score(y_, q))}
     rows += [{"target": "precip_mm", "model": "naive_24h", **mm(va["y_mm"], va["precip_mm"])},
              {"target": "precip_mm", "model": "rf_prob_x_mean_amount", **mm(va["y_mm"], p * amt)}]
-    res = pd.DataFrame(rows).round(4); os.makedirs(OUT, exist_ok=True); res.to_csv(f"{OUT}/rain_results.csv", index=False); print(res.to_string(index=False)); return clf, feats, float(amt), res
+    res = pd.DataFrame(rows).round(4); os.makedirs(OUT, exist_ok=True); res.to_csv(f"{OUT}/rain_results.csv", index=False); print(res.to_string(index=False))
+    print(f"Brier skill against the better baseline: {skill:.1f}% ({n_events} rainy hours in validation" + ("" if n_events >= 30 else ", too few to be reliable") + ")")
+    ts = lambda t: float(pd.Timestamp(t).timestamp())
+    info = {"val_rows": len(va), "val_start_ts": ts(va.index.min()), "val_end_ts": ts(va.index.max()), "train_end_ts": ts(tr.index.max()),
+            "n_events": n_events, "base_rate": base, "brier_skill": skill if np.isfinite(skill) else 0.0, "brier_naive": s_naive["brier"], "brier_clim": s_clim["brier"]}
+    return clf, feats, float(amt), res, info
 
 if __name__ == "__main__":
     run()
